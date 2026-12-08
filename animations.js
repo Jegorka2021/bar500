@@ -1,0 +1,73 @@
+// Motion timings were sampled from all 121 frames (24 fps) of the project reference clips.
+// Vašek uses the clean side-walk segment from Animations/Vašek/...153010... (source frames 72-98).
+// Roman panic: neutral 0-5, raise 6-10, clutch 11-54, turn-away 55-80, return 81-87, hold-clutch 88-120.
+// Guests: talk 0-21, raise 22-43, hold 44-65, sip 66-81, lower 82-98, gesture 99-120.
+// Raw reference videos are never decoded at runtime; the game uses keyed sprite sheets cut from them.
+export const REFERENCE_FPS = 24;
+export const WALK_CYCLE_START = 72;
+export const WALK_CYCLE_LENGTH = 27;
+export const GUEST_CYCLE_FRAMES = 121;
+export const WALK_SHEET_COLUMNS = 9;
+export const WALK_SHEET_CELL_WIDTH = 250;
+export const WALK_SHEET_CELL_HEIGHT = 330;
+// Centre of the empty brass tray inside each walk cell; the live order is drawn there.
+export const WALK_TRAY = [[156, 120], [156, 119], [155, 119], [155, 120], [155, 120], [155, 121], [155, 121], [154, 122], [155, 123], [154, 124], [154, 124], [153, 123], [153, 124], [152, 124], [151, 124], [152, 124], [151, 124], [151, 124], [151, 124], [151, 123], [151, 123], [151, 122], [151, 120], [152, 119], [152, 118], [153, 118], [153, 117]];
+export const PANIC_DELAY = 3;
+export const PANIC_SHEET = { columns: 7, width: 352, height: 328 };
+// Source clip frame stored in each cell of assets/animations/roman-panic.webp.
+export const PANIC_SOURCE_FRAMES = [6, 7, 8, 9, 10, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 55, 57, 59, 61, 64, 67, 70, 73, 76, 79, 81, 83, 85, 87, 90, 94, 98, 102, 106, 110, 114, 118];
+
+export function walkSheetRect(sourceFrame) {
+    const index = sourceFrame - WALK_CYCLE_START;
+    if (!Number.isInteger(index) || index < 0 || index >= WALK_CYCLE_LENGTH) throw new RangeError('Walk source frame is outside the extracted cycle');
+    return {
+        x: index % WALK_SHEET_COLUMNS * WALK_SHEET_CELL_WIDTH,
+        y: Math.floor(index / WALK_SHEET_COLUMNS) * WALK_SHEET_CELL_HEIGHT,
+        width: WALK_SHEET_CELL_WIDTH,
+        height: WALK_SHEET_CELL_HEIGHT
+    };
+}
+
+export function gaitFrame(elapsedSeconds) {
+    const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
+    return WALK_CYCLE_START + Math.floor(seconds * REFERENCE_FPS) % WALK_CYCLE_LENGTH;
+}
+
+// Sheet cell for Roman's panic, or -1 while he is calm. Once the clip has played it repeats
+// from the head-clutch, so he keeps holding and turning his head until the order is picked up.
+export function romanPanicCell(delaySeconds) {
+    if (!(delaySeconds > PANIC_DELAY)) return -1;
+    let frame = 6 + (delaySeconds - PANIC_DELAY) * REFERENCE_FPS;
+    if (frame >= 121) frame = 11 + (frame - 11) % 110;
+    let cell = 0;
+    while (cell + 1 < PANIC_SOURCE_FRAMES.length && PANIC_SOURCE_FRAMES[cell + 1] <= frame) cell++;
+    return cell;
+}
+
+export function panicSheetRect(cell) {
+    const { columns, width, height } = PANIC_SHEET;
+    return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };
+}
+
+export function guestPose(tableState, elapsedSeconds) {
+    if (tableState === 'choosing' || tableState === 'waiting') return 'talk';
+    if (tableState !== 'eating') return 'idle';
+    const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
+    const frame = Math.floor(seconds * REFERENCE_FPS) % GUEST_CYCLE_FRAMES;
+    if (frame < 22) return 'talk';
+    if (frame < 44) return 'raise-drink';
+    if (frame < 66) return 'hold-drink';
+    if (frame < 82) return 'sip';
+    if (frame < 99) return 'lower-drink';
+    return 'gesture';
+}
+
+// 0 = the drink stands on the table, 1 = it is at the guest's mouth.
+export function drinkLift(tableState, elapsedSeconds) {
+    const pose = guestPose(tableState, elapsedSeconds);
+    const frame = Math.max(0, elapsedSeconds) * REFERENCE_FPS % GUEST_CYCLE_FRAMES;
+    if (pose === 'raise-drink') return (frame - 22) / 22;
+    if (pose === 'hold-drink' || pose === 'sip') return 1;
+    if (pose === 'lower-drink') return 1 - (frame - 82) / 17;
+    return 0;
+}

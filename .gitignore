@@ -1,0 +1,8 @@
+# Built archives of each version: the repository holds the source itself.
+*.zip
+*.rar
+# Personal and tool-local files
+.claude/settings.local.json
+.javarush/
+Thumbs.db
+desktop.ini

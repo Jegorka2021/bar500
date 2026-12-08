@@ -1,0 +1,10 @@
+{
+    "name": "500 · Poslední směna",
+    "short_name": "Bar 500",
+    "lang": "cs",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#17110d",
+    "theme_color": "#17110d"
+}
