@@ -5,7 +5,7 @@ import { Game } from '../engine.js';
 function payParty(patience) {
   const game = new Game();
   const table = game.tables[0];
-  table.party = { id: 7, types: ['coffee'], s: patience };
+  table.party = { id: 7, size: 2, types: ['coffee'], bill: 55, s: patience };
   table.state = 'pay';
   game.complete({ type: 'pay', id: table.id, party: 7 });
   return game;

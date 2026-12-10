@@ -2,7 +2,7 @@ import { STATIONS } from './engine.js';
 import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, fitHall } from './viewport.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, guestPose, drinkLift, walkSheetRect, WALK_CYCLE_START, WALK_TRAY } from './animations.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestPose, drinkLift, walkSheetRect, WALK_CYCLE_START, WALK_TRAY } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -17,52 +17,67 @@ const T2_MAN = [655, -170], T2_WOMAN = [695, -170], T3_GUEST = [-479, -151], T4_
 const shift = ([x, y], [dx, dy]) => [x + dx, y + dy];
 
 // Hall-space layout of the four tables painted in the sketch.
+// hit: touch rectangles of an occupied table (a free one answers only below emptyTop); the rectangles of
+// different tables, their label plates and the stations never share a point;
+// guests: the two who always sit there; third: the guest who joins a party of three.
+// A guest may be mirrored around the hall column `mirror`, shrunk by `scale` around `foot`,
+// take the next clothes (`next`) and get the chair back in `cover` painted over them again.
 const LAYOUT = [
     {
-        depth: 705, hit: [325, 415, 640, 680], emptyTop: 512, label: [470, 404], scale: .42,
+        // Table 1 stands in front of the LABORATOŘE door: its touch area stops left of the door
+        // and below the window, so it never meets the sink's (see hitStation).
+        depth: 705, hit: [[325, 430, 492, 574], [496, 446, 580, 508], [418, 508, 640, 640]], emptyTop: 512, label: [398, 418], scale: .42,
         slots: [[468, 563], [548, 556], [505, 552], [428, 562]],
         under: [], over: ['f1'],
         guests: [{ hall: 'cB' }, { hall: 'wH', neck: [392, 505], sway: 1 }, { hall: 'mH', neck: [527, 487], sway: -1, drinker: true }],
+        third: { key: 's4', at: [-298, -262], neck: [674, 788], sway: 1, next: 1, scale: .92, foot: [357, 640], cover: [316, 556, 82, 90] },
         drinker: { mouth: [508, 478], elbow: [548, 524], sleeve: ['#33355a', '#4e6052', '#76583f'] }
     },
     {
-        depth: 713, hit: [1190, 440, 1500, 712], emptyTop: 525, label: [1360, 446], scale: .42,
+        depth: 713, hit: [[1190, 440, 1500, 574], [1322, 576, 1352, 636]], emptyTop: 525, label: [1360, 446], scale: .42,
         slots: [[1290, 566], [1395, 560], [1340, 580], [1460, 576]],
         under: ['f2a'], over: ['f2b'],
         guests: [{ key: 'm2', at: T2_MAN, neck: [590, 652], sway: 1, drinker: true }, { key: 'w2', at: T2_WOMAN, neck: [702, 664], sway: -1 }],
+        third: { key: 's4', at: [797, -262], neck: [674, 788], sway: -1, next: 2, scale: .88, foot: [1448, 650], cover: [1402, 560, 93, 92] },
         drinker: { mouth: shift([618, 660], T2_MAN), elbow: shift([600, 696], T2_MAN), sleeve: ['#42604a', '#968468', '#525a70'] }
     },
     {
-        depth: 900, hit: [120, 600, 600, 777], emptyTop: 690, label: [320, 600], scale: .48,
+        depth: 900, hit: [[120, 584, 222, 644], [120, 644, 600, 777]], emptyTop: 690, label: [320, 600], scale: .48,
         slots: [[255, 716], [470, 712], [350, 738], [215, 738]],
         under: [], over: ['f3', 'f3b'],
-        guests: [{ key: 's4', at: T3_GUEST, neck: [674, 788], sway: 1, drinker: true }],
+        guests: [{ key: 's4', at: T3_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T3_GUEST, neck: [674, 788], sway: -1, next: 1, mirror: 360 }],
         drinker: { mouth: shift([722, 796], T3_GUEST), elbow: shift([706, 852], T3_GUEST), sleeve: ['#3d3b5c', '#7c483a', '#56665a'] }
     },
     {
-        depth: 900, hit: [1230, 600, 1700, 777], emptyTop: 690, label: [1450, 600], scale: .48,
+        depth: 900, hit: [[1230, 600, 1318, 640], [1230, 640, 1700, 777]], emptyTop: 690, label: [1450, 600], scale: .48,
         slots: [[1390, 710], [1500, 708], [1445, 735], [1550, 722]],
         under: [], over: ['f4'],
-        guests: [{ key: 's4', at: T4_GUEST, neck: [674, 788], sway: 1, drinker: true }],
+        guests: [{ key: 's4', at: T4_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T4_GUEST, neck: [674, 788], sway: -1, next: 2, mirror: 1485 }],
         drinker: { mouth: shift([722, 796], T4_GUEST), elbow: shift([706, 852], T4_GUEST), sleeve: ['#3d3b5c', '#7c483a', '#56665a'] }
     }
 ];
-const STATUS = { choosing: 'VYBÍRAJÍ', order: 'OBJEDNAT', waiting: 'ČEKAJÍ', eating: 'JEDÍ', pay: 'ZAPLATIT', dirty: 'UKLIDIT' };
+const STATUS = { choosing: 'VYBÍRAJÍ', order: 'OBJEDNAT', waiting: 'ČEKAJÍ', eating: 'JEDÍ', linger: 'POVÍDAJÍ SI', pay: 'ZAPLATIT', dirty: 'UKLIDIT' };
+// The kitchen seen through the pass, the dishwasher's window and the two station areas, in hall pixels.
+const KITCHEN = [1175, 326, 158, 73], SINK_WINDOW = [521, 315, 89, 82];
+// Sink: the door from its sign down to the MYČKA plate. Pass: the bar, cut back where table 2 and its label begin.
+const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1345, 420], [655, 420, 1180, 600]];
+const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 // Ready orders stand on the black panel beside the taps, at most five at a time.
 const COUNTER = [1196, 1229, 1262, 1295, 1326], COUNTER_SCALE = { coffee: .3, beer: .34, burger: .28 };
 const CAPTION_FONT = '"Roboto Condensed","Avenir Next Condensed","Arial Narrow",sans-serif-condensed,sans-serif';
 
 export function hitTable(t, x, y) {
-    const { hit: [x0, y0, x1, y1], emptyTop, label } = LAYOUT[t.id - 1];
-    if (x >= x0 && x <= x1 && y >= (t.party ? y0 : emptyTop) && y <= y1) return true;
+    const { hit, emptyTop, label } = LAYOUT[t.id - 1];
+    if (inside(hit, x, y) && (t.party || y >= emptyTop)) return true;
     return t.state !== 'free' && Math.abs(x - label[0]) <= 95 && y >= label[1] - 22 && y <= label[1] + 34;
 }
+// Station areas share no point with any table area; tests/hit.test.js checks every hall pixel.
 export function hitStation(x, y) {
-    if (x >= 480 && x <= 655 && y >= 290 && y <= 560) return 'sink';
-    return x >= 655 && x <= 1345 && y >= 250 && y <= 600 ? 'pass' : null;
+    return inside(SINK_ZONE, x, y) ? 'sink' : inside(PASS_ZONE, x, y) ? 'pass' : null;
 }
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Hit testing is also loaded by the Node tests, where there is no window.
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
 const image = src => { const im = new Image(); im.src = src; return im; };
 
 export function renderer(canvas) {
@@ -70,6 +85,8 @@ export function renderer(canvas) {
         hall: image('assets/scene/hall.webp'),
         hallSprites: image('assets/scene/hall-sprites.webp'),
         sprites: image('assets/scene/sprites.webp'),
+        kitchen: image('assets/scene/kitchen.webp'),
+        call: image('assets/animations/natasha-call.webp'),
         walk: image('assets/animations/vasek-walk.webp'),
         panic: image('assets/animations/roman-panic.webp')
     };
@@ -135,14 +152,18 @@ export function renderer(canvas) {
         c.fill();
     }
 
-    // Couples change clothes and hair from party to party; the two solo tables never look alike.
+    // Guests change clothes and hair from party to party; neighbours at one table never wear the same.
     function guestVariant(t) {
-        if (t.id === 3) return 1;
-        if (t.id === 4) return (t.party.id - 1) % 2 * 2;
         return (t.party.id - 1) % 3;
     }
-    function guest(person, variant, pose, elapsed, drinking) {
+    function guest(person, base, pose, elapsed, drinking) {
+        const variant = (base + (person.next || 0)) % 3;
         if (person.hall === 'cB') { hallSprite('cB' + variant); return; }
+        c.save();
+        // Whoever sits behind a chair back shows only above the seat.
+        if (person.cover) { c.beginPath(); c.rect(0, 0, HALL.width, person.cover[1] + person.cover[3] - 2); c.clip(); }
+        if (person.mirror) { c.translate(person.mirror * 2, 0); c.scale(-1, 1); }
+        if (person.scale) { c.translate(...person.foot); c.scale(person.scale, person.scale); c.translate(-person.foot[0], -person.foot[1]); }
         if (person.key) posterSprite(`${person.key}B${variant}`, person.at);
         let angle = 0, lift = 0;
         if (!reducedMotion.matches) {
@@ -158,6 +179,17 @@ export function renderer(canvas) {
         c.translate(-neck[0], -neck[1]);
         if (person.hall) hallSprite(person.hall + variant); else posterSprite(`${person.key}H${variant}`, person.at);
         c.restore();
+        c.restore();
+        // The back of the chair this guest sits on, straight from the hall picture.
+        if (person.cover) {
+            const [x, y, w, h] = person.cover;
+            c.save();
+            c.beginPath();
+            c.roundRect(x, y, w, h, [22, 22, 4, 4]);
+            c.clip();
+            c.drawImage(art.hall, x, y, w, h, x, y, w, h);
+            c.restore();
+        }
     }
     function arm(from, to, color, width) {
         const bendX = (from[0] + to[0]) / 2 + (to[0] > from[0] ? -5 : 5), bendY = Math.max(from[1], to[1]) - 4;
@@ -196,6 +228,37 @@ export function renderer(canvas) {
             arm(elbow, [x + side * 4, y - 14], sleeve[guestVariant(t)], 9);
         });
         if (t.state === 'dirty') prop('plate', ...place.slots[1], place.scale * (t.dirty > 1 ? 1 : .8));
+        // The third guest sits nearest to us, on the chair in front of the table.
+        if (party?.size > 2 && place.third) guest(place.third, guestVariant(t), pose, elapsed, false);
+    }
+
+    // Two cooks at work behind the pass. They fill the black panel; ready orders are drawn in front of them.
+    function kitchen(g, time) {
+        const [x, y, w, h] = KITCHEN, k = art.kitchen.naturalWidth / w, still = reducedMotion.matches || g.paused;
+        c.save();
+        c.beginPath();
+        c.rect(x, y, w, h);
+        c.clip();
+        c.drawImage(art.kitchen, x, y, w, h);
+        if (!still) {
+            // Each cook's strip of the picture bobs by one pixel: the left one tosses the pan, the right one plates.
+            for (const [from, to, speed] of [[.03, .36, 7], [.64, .86, 3.2]]) {
+                const lift = Math.sin(time * speed) > .3 ? -1 : 0;
+                if (lift) c.drawImage(art.kitchen, from * w * k, 0, (to - from) * w * k, h * .74 * k, x + from * w, y + lift, (to - from) * w, h * .74);
+            }
+            const flame = .5 + .5 * Math.sin(time * 23);
+            rect(x + w * .275, y + h * .7 - flame * 2, 6, 2 + flame * 2, '#ffb84d99');
+        }
+        // A little dimmer than the hall, so the orders on the counter stand out.
+        rect(x, y, w, h, '#0d090755');
+        c.restore();
+        if (g.items.some(i => i.type === 'burger' && i.state === 'preparing')) steam(x + w * .3, y + h * .55, time, .7);
+    }
+    // The dishwasher in her window. Idle: the hall picture itself. Calling: she waves Vašek over.
+    function sink(g) {
+        if (!g.sink.calling) return;
+        const [x, y, w, h] = SINK_WINDOW, r = sinkCallRect(reducedMotion.matches ? 4 : sinkCallCell(g.time - g.sink.since));
+        c.drawImage(art.call, r.x, r.y, r.width, r.height, x, y, w, h);
     }
 
     function waiter(g) {
@@ -266,6 +329,8 @@ export function renderer(canvas) {
             c.drawImage(art.panic, r.x, r.y, r.width, r.height, 908, 292, 134, 125);
             hallSprite('counter');
         }
+        kitchen(g, time);
+        sink(g);
         g.counter().forEach((item, n) => prop(item.type, COUNTER[n], 404, COUNTER_SCALE[item.type]));
         if (g.items.some(i => i.state === 'preparing')) steam(862, 334, time, 1.2);
         plate('VÝDEJ', 1252, 312, 20, g.counter().length > 0);

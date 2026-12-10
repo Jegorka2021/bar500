@@ -1,3 +1,5 @@
+import { BALANCE } from './config.js';
+
 // Motion timings were sampled from all 121 frames (24 fps) of the project reference clips.
 // Vašek uses the clean side-walk segment from Animations/Vašek/...153010... (source frames 72-98).
 // Roman panic: neutral 0-5, raise 6-10, clutch 11-54, turn-away 55-80, return 81-87, hold-clutch 88-120.
@@ -12,7 +14,8 @@ export const WALK_SHEET_CELL_WIDTH = 250;
 export const WALK_SHEET_CELL_HEIGHT = 330;
 // Centre of the empty brass tray inside each walk cell; the live order is drawn there.
 export const WALK_TRAY = [[156, 120], [156, 119], [155, 119], [155, 120], [155, 120], [155, 121], [155, 121], [154, 122], [155, 123], [154, 124], [154, 124], [153, 123], [153, 124], [152, 124], [151, 124], [152, 124], [151, 124], [151, 124], [151, 124], [151, 123], [151, 123], [151, 122], [151, 120], [152, 119], [152, 118], [153, 118], [153, 117]];
-export const PANIC_DELAY = 3;
+// Seconds the barman stays calm after an order is taken (config.js: panicDelayMs).
+export const PANIC_DELAY = BALANCE.panicDelayMs / 1000;
 export const PANIC_SHEET = { columns: 7, width: 352, height: 328 };
 // Source clip frame stored in each cell of assets/animations/roman-panic.webp.
 export const PANIC_SOURCE_FRAMES = [6, 7, 8, 9, 10, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 55, 57, 59, 61, 64, 67, 70, 73, 76, 79, 81, 83, 85, 87, 90, 94, 98, 102, 106, 110, 114, 118];
@@ -44,13 +47,28 @@ export function romanPanicCell(delaySeconds) {
     return cell;
 }
 
+// The dishwasher's beckoning, cut from Animations/Natasha/natasha-call.mp4 (Higgsfield, 12 fps):
+// four cells of raising the hand, then a 24-cell wave-and-beckon loop.
+export const SINK_CALL = { columns: 7, width: 178, height: 164, fps: 12, intro: 4, loop: 24 };
+
+// Sheet cell while she calls for the dishes; elapsed = seconds since the call began.
+export function sinkCallCell(elapsedSeconds) {
+    const frame = Math.floor(Math.max(0, Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0) * SINK_CALL.fps);
+    return frame < SINK_CALL.intro ? frame : SINK_CALL.intro + (frame - SINK_CALL.intro) % SINK_CALL.loop;
+}
+
+export function sinkCallRect(cell) {
+    const { columns, width, height } = SINK_CALL;
+    return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };
+}
+
 export function panicSheetRect(cell) {
     const { columns, width, height } = PANIC_SHEET;
     return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };
 }
 
 export function guestPose(tableState, elapsedSeconds) {
-    if (tableState === 'choosing' || tableState === 'waiting') return 'talk';
+    if (tableState === 'choosing' || tableState === 'waiting' || tableState === 'linger') return 'talk';
     if (tableState !== 'eating') return 'idle';
     const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
     const frame = Math.floor(seconds * REFERENCE_FPS) % GUEST_CYCLE_FRAMES;

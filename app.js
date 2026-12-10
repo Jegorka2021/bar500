@@ -3,13 +3,13 @@ import { isPhoneViewport, isLandscape } from './orientation.js';
 import { createAudio } from './audio.js';
 import { Game, MENU } from './engine.js';
 import { renderer, hitTable, hitStation } from './render.js';
-import { REVIEW_URL } from './config.js';
+import { REVIEW_URL, BALANCE } from './config.js';
 
 const $ = s => document.querySelector(s);
 const room = $('#room'), overlay = $('#overlay'), orientationPanel = $('#orientation'), audio = createAudio();
 const draw = renderer(room);
 // Shown in the menu; keep it equal to ?v= in index.html, which makes phones load the new files.
-const VERSION = 7;
+const VERSION = 8;
 const RECORD_KEY = 'bar500-record-v1', STEP = 1 / 60;
 // Google's "G" mark for the review button.
 const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-16.9z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.9 2.4-8.7 2.4-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -60,7 +60,7 @@ function menu() {
     game = null;
     scene = new Game();
     screen = 'menu';
-    setOverlay(`<img src="assets/scene/poster.webp" alt="Pětistovka: restaurace a bar v Praze"><div class="menu"><img class="logo" src="assets/logo.webp" width="560" height="537" alt="Logo restaurace 500"><small>PĚTISTOVKA · POSLEDNÍ SMĚNA</small><h2>Mistři oboru.</h2><p>500 sekund, čtyři stoly, Vašek a Roman.</p><div class="buttons"><button data-do="start">Začít směnu</button></div><small>Rekord spropitného: ${record} Kč · verze ${VERSION}</small></div>`, 'poster');
+    setOverlay(`<img src="assets/scene/poster.webp" alt="Pětistovka: restaurace a bar v Praze"><div class="menu"><img class="logo" src="assets/logo.webp" width="560" height="537" alt="Logo restaurace 500"><small>PĚTISTOVKA</small><h2>Mistři oboru.</h2><p>${BALANCE.shiftSeconds} sekund, čtyři stoly a jeden podnos.</p><div class="buttons"><button data-do="start">Začít směnu</button></div><small>Rekord spropitného: ${record} Kč · verze ${VERSION}</small></div>`, 'poster');
     update();
 }
 function start(tutorial = false) {
@@ -75,7 +75,7 @@ function pause() {
     if (!game || game.phase !== 'playing' || screen !== 'game') return;
     game.paused = true;
     screen = 'pause';
-    setOverlay('<small>ČAS SE ZASTAVIL</small><h2>Krátká přestávka.</h2><p>Přijměte objednávku u stolu → klepněte na Romana u baru a vezměte hotové položky → doneste je hostům → vyberte platbu → ukliďte stůl → odneste nádobí do myčky. Když stojíte u výdeje, klepnutím na položku na podnosu ji vrátíte.</p><div class="buttons"><button data-do="resume">Pokračovat</button><button data-do="restart" class="secondary">Znovu</button><button data-do="menu" class="secondary">Do menu</button></div>');
+    setOverlay('<small>ČAS SE ZASTAVIL</small><h2>Krátká přestávka.</h2><p>Přijměte objednávku u stolu → klepněte na bar a vezměte hotové položky → doneste je hostům → vyberte platbu → ukliďte stůl → odneste nádobí do myčky. Když stojíte u výdeje, klepnutím na položku na podnosu ji vrátíte.</p><div class="buttons"><button data-do="resume">Pokračovat</button><button data-do="restart" class="secondary">Znovu</button><button data-do="menu" class="secondary">Do menu</button></div>');
     update();
 }
 function resume() {
@@ -88,7 +88,7 @@ function finish() {
     screen = 'result';
     const r = game.result();
     if (r.tips > record) { record = r.tips; try { localStorage.setItem(RECORD_KEY, record); } catch { } }
-    setOverlay(`<small>ŠICHTA UKONČENA</small><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div><h2>Děkujeme za vaši návštěvu.</h2><p>Obsloužené stoly: ${r.served} (cíl 6) · Tržba: ${r.revenue} Kč · Spropitné: ${r.tips} Kč<br>Nedokončené stoly: ${r.lost + r.unfinished}<br><small>★ 6 obsloužených stolů · ★ 100 Kč spropitného · ★ aspoň 6 stolů a žádný nedokončený</small></p><p><b>Líbila se vám hra?</b> Budeme rádi za vaše hodnocení na Googlu. A pokud jste byli spokojeni se skutečnou obsluhou, potěšte ji spropitným. Děkujeme.</p><div class="buttons"><a class="review" href="${REVIEW_URL}" target="_blank" rel="noopener">${GOOGLE_G}Ohodnotit na Googlu</a><button data-do="start">Ještě jednu šichtu</button><button class="secondary" data-do="menu">Do menu</button></div>`, 'result');
+    setOverlay(`<small>ŠICHTA UKONČENA</small><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div><p class="thanks">Líbila se Vám hra a byli jste spokojeni s návštěvou naší restaurace? Zanechte nám prosím hodnocení, a pokud jste byli spokojeni se skutečnou obsluhou, neváhejte nás potěšit spropitným, jaké si zasloužíme. Děkujeme!</p><p>Obsloužené stoly: ${r.served} (cíl ${r.target}) · Objednávky: ${r.orders} · Tržba: ${r.revenue} Kč · Spropitné: ${r.tips} Kč<br>Nedokončené stoly: ${r.lost + r.unfinished}<br><small>★ ${r.target} obsloužených stolů · ★ ${BALANCE.tipStar} Kč spropitného · ★ aspoň ${r.target} stolů a žádní hosté neodešli bez obsluhy</small></p><div class="buttons"><a class="review" href="${REVIEW_URL}" target="_blank" rel="noopener">${GOOGLE_G}Ohodnotit na Googlu</a><button data-do="start">Ještě jednu šichtu</button><button class="secondary" data-do="menu">Do menu</button></div>`, 'result');
 }
 
 overlay.addEventListener('click', e => {
@@ -108,16 +108,17 @@ $('#pause').onclick = pause;
 room.addEventListener('pointerdown', e => {
     if (!game || screen !== 'game') return;
     const { x, y } = gamePoint(e.clientX, e.clientY, room.getBoundingClientRect());
-    const table = [...game.tables].reverse().find(t => hitTable(t, x, y));
-    const station = table ? null : hitStation(x, y);
+    // Table and station areas never overlap, so the order of these two checks does not matter.
+    const table = game.tables.find(t => hitTable(t, x, y)), station = hitStation(x, y);
     if (table) game.go('table', table.id);
     else if (station) game.go(station);
+    // The pass panel has no close button: a touch anywhere else in the hall puts it away.
+    else game.panel = false;
     update();
 });
 $('#pass').onclick = e => {
     const item = e.target.closest('[data-item]');
     if (item) game.load(Number(item.dataset.item));
-    if (e.target.closest('[data-close]')) game.panel = false;
     update();
 };
 $('#tray').onclick = e => {
@@ -132,10 +133,10 @@ const htmlCache = new WeakMap();
 function html(el, value) { if (htmlCache.get(el) !== value) { el.innerHTML = value; htmlCache.set(el, value); } }
 function update() {
     const g = game, v = g?.v;
-    $('#status').textContent = !g ? 'Bar zavřen' : g.tutorial ? 'Výuka' : g.time >= 400 ? 'Poslední hosté' : 'Bar otevřen';
-    $('#served').textContent = (g?.stats.served || 0) + (g?.tutorial ? '' : ' / 6');
+    $('#status').textContent = !g ? 'Bar zavřen' : g.tutorial ? 'Výuka' : g.closed ? 'Zavíráme' : 'Bar otevřen';
+    $('#served').textContent = (g?.stats.served || 0) + (g?.tutorial ? '' : ' / ' + BALANCE.targetTables);
     $('#tips').textContent = (g?.stats.tips || 0) + ' Kč';
-    const time = Math.ceil(500 - (g?.time || 0));
+    const time = Math.ceil(BALANCE.shiftSeconds - (g?.time || 0));
     $('#clock').textContent = g?.tutorial ? '∞' : String(Math.floor(time / 60)).padStart(2, '0') + ':' + String(time % 60).padStart(2, '0');
     const ready = g ? g.items.filter(i => i.state === 'ready') : [];
     html($('#tray'), [0, 1, 2].map(n => {
@@ -150,17 +151,17 @@ function update() {
     if (passOpen) html($('#pass'), passMarkup(g, ready));
 }
 function passMarkup(g, ready) {
-    const full = g.v.tray.length >= 3, hidden = ready.length - g.counter().length;
-    const hint = g.v.dirty ? 'Nejprve odneste špinavé nádobí do myčky.' : full ? 'Podnos je plný.' : 'Vyberte hotové položky.';
+    const full = g.v.tray.length >= BALANCE.trayCapacity, hidden = ready.length - g.counter().length;
+    const hint = g.v.dirty ? 'Nejprve odneste špinavé nádobí do myčky.' : full ? 'Podnos je plný.' : ready.length ? 'Vyberte hotové položky.' : 'Zatím není nic hotové. Klepnutím do sálu okno zavřete.';
     const buttons = g.counter().map(i => `<button data-item="${i.id}" ${g.v.dirty || full ? 'disabled' : ''}>${picture(i.type)}${MENU[i.type].name} · stůl ${i.table}</button>`).join('');
     const pending = g.items.filter(i => ['queued', 'preparing'].includes(i.state))
         .map(i => `<p>${picture(i.type)}Stůl ${i.table}: ${i.state === 'preparing' ? 'připravuje se, ' + Math.ceil(i.left) + ' s' : 've frontě'}</p>`).join('');
-    return `<b>Výdej · podnos ${g.v.tray.length}/3</b><p>${hint}</p>${buttons}${hidden > 0 ? `<p>Další hotové položky: ${hidden}</p>` : ''}${pending}<button data-close class="close">Zavřít</button>`;
+    return `<b>Výdej · podnos ${g.v.tray.length}/${BALANCE.trayCapacity}</b><p>${hint}</p>${buttons}${hidden > 0 ? `<p>Další hotové položky: ${hidden}</p>` : ''}${pending}`;
 }
 function tutorialHint(g) {
     if (g.tutorialDone) {
         screen = 'tutorialDone';
-        setOverlay('<small>VÝUKA DOKONČENA</small><h2>Tým je připraven.</h2><p>Zvládli jste celý cyklus obsluhy. Teď zkuste celou směnu: 500 sekund a 12 skupin hostů.</p><div class="buttons"><button data-do="start">Začít ostrou směnu</button><button class="secondary" data-do="menu">Do menu</button></div>');
+        setOverlay('<small>VÝUKA DOKONČENA</small><h2>Tým je připraven.</h2><p>Zvládli jste celý cyklus obsluhy. Teď zkuste celou směnu: 500 sekund a hosté až do zavíračky.</p><div class="buttons"><button data-do="start">Začít ostrou směnu</button><button class="secondary" data-do="menu">Do menu</button></div>');
         game.phase = 'done';
         return '';
     }
@@ -170,7 +171,7 @@ function tutorialHint(g) {
     if (t.state === 'pay') return 'Hosté chtějí zaplatit. Klepněte na stůl 1.';
     if (t.state === 'eating') return 'Hosté si pochutnávají. Brzy budou platit.';
     if (g.v.tray.length) return 'Klepněte na stůl 1 a podejte espresso.';
-    if (t.state === 'waiting') return 'Klepněte na Romana u baru a vezměte hotové espresso.';
+    if (t.state === 'waiting') return 'Klepněte na bar a vezměte hotové espresso.';
     return 'Počkejte na nápis OBJEDNAT a klepněte na stůl 1.';
 }
 

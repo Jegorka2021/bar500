@@ -179,7 +179,7 @@ small {
     display: none
 }
 
-/* The pass list opens over the booth on the right. */
+/* The pass list opens over the booth on the right. It has no close button: it closes itself once the order is taken, or on a touch in the hall. */
 #pass {
     position: absolute;
     top: calc(var(--top) + 54px);
@@ -216,10 +216,6 @@ small {
     text-align: left
 }
 
-#pass button.close {
-    justify-content: center
-}
-
 /* Food pictures come straight from the poster's item strip. */
 .item {
     flex: none;
@@ -254,8 +250,7 @@ small {
     opacity: .45
 }
 
-#overlay button.secondary,
-#pass button.close {
+#overlay button.secondary {
     background: #3b2a1c;
     color: var(--cream)
 }
@@ -351,9 +346,14 @@ small {
     text-align: center
 }
 
-#overlay.result h2 {
-    margin: 2px 0 10px;
-    font-size: clamp(38px, 14dvh, 60px)
+/* The request for a rating is the main text of the screen: large, yet short enough lines to fit a low phone. */
+.result .thanks {
+    max-width: 44em;
+    margin: 4px auto 8px;
+    font-size: clamp(14px, 5.4dvh, 21px);
+    line-height: 1.22;
+    font-weight: 700;
+    color: var(--gold-light)
 }
 
 .result .stars {

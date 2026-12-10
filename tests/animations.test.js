@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gaitFrame, romanPanicCell, guestPose, walkSheetRect, PANIC_SOURCE_FRAMES, panicSheetRect, drinkLift } from '../animations.js';
+import { gaitFrame, romanPanicCell, guestPose, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, drinkLift, sinkCallCell, sinkCallRect, SINK_CALL } from '../animations.js';
 
 test('Vašek gait follows the 24 fps walk reference and loops the clean 27-frame segment', () => {
   assert.equal(gaitFrame(0), 72);
@@ -16,18 +16,20 @@ test('maps source frames 72–98 into the 9×3 walk sprite sheet', () => {
   assert.throws(() => walkSheetRect(99));
 });
 
-test('Roman starts panic only after three seconds and follows the recorded reaction beats', () => {
+test('the barman starts to panic only after five seconds and follows the recorded reaction beats', () => {
   const sourceFrame = seconds => PANIC_SOURCE_FRAMES[romanPanicCell(seconds)];
   assert.equal(romanPanicCell(0), -1);
-  assert.equal(romanPanicCell(3), -1);
-  assert.equal(sourceFrame(3.01), 6, 'raises his hands first');
-  assert.ok(sourceFrame(4) >= 11 && sourceFrame(4) < 55, 'then clutches his head');
-  assert.ok(sourceFrame(5.6) >= 55 && sourceFrame(5.6) < 81, 'then turns away');
+  assert.equal(PANIC_DELAY, 5);
+  assert.equal(romanPanicCell(3.5), -1);
+  assert.equal(romanPanicCell(5), -1);
+  assert.equal(sourceFrame(5.01), 6, 'raises his hands first');
+  assert.ok(sourceFrame(6) >= 11 && sourceFrame(6) < 55, 'then clutches his head');
+  assert.ok(sourceFrame(7.6) >= 55 && sourceFrame(7.6) < 81, 'then turns away');
 });
 
 test('Roman keeps clutching and turning his head while the delay lasts', () => {
   const seen = new Set();
-  for (let t = 8; t < 13; t += 1 / 24) seen.add(PANIC_SOURCE_FRAMES[romanPanicCell(t)]);
+  for (let t = 10; t < 15; t += 1 / 24) seen.add(PANIC_SOURCE_FRAMES[romanPanicCell(t)]);
   assert.ok(seen.has(29) && seen.has(67));
   assert.ok(![6, 7, 8, 9, 10].some(f => seen.has(f)), 'never drops his hands again');
 });
@@ -57,5 +59,21 @@ test('guests talk while waiting and loop conversation, toast, sip, lower, and ge
   assert.equal(guestPose('eating', 3.7), 'lower-drink');
   assert.equal(guestPose('eating', 4.5), 'gesture');
   assert.equal(guestPose('eating', 5.1), 'talk');
+  assert.equal(guestPose('linger', 1.2), 'talk');
   assert.equal(guestPose('pay', 1.2), 'idle');
+});
+
+test('the dishwasher raises her hand once and then loops the beckoning', () => {
+  const { fps, intro, loop } = SINK_CALL;
+  assert.equal(sinkCallCell(0), 0);
+  assert.equal(sinkCallCell((intro - 1) / fps), intro - 1);
+  assert.equal(sinkCallCell(intro / fps), intro, 'the loop starts after the intro');
+  const seen = new Set();
+  for (let frame = intro; frame < intro + loop * 3; frame++) seen.add(sinkCallCell((frame + .5) / fps));
+  assert.equal(seen.size, loop, 'every loop cell is used');
+  assert.ok(Math.min(...seen) === intro && Math.max(...seen) === intro + loop - 1, 'the raised hand never drops inside the loop');
+  for (const cell of seen) {
+    const r = sinkCallRect(cell);
+    assert.ok(r.x + r.width <= 1246 && r.y + r.height <= 656, 'cell lies inside the sheet');
+  }
 });
