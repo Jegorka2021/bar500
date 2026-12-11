@@ -20,20 +20,20 @@ test('maps source frames 72–98 into the 9×3 walk sprite sheet', () => {
   assert.throws(() => walkSheetRect(99));
 });
 
-test('the barman starts to panic only after five seconds and follows the recorded reaction beats', () => {
+test('the barman starts to panic only after ten seconds and follows the recorded reaction beats', () => {
   const sourceFrame = seconds => PANIC_SOURCE_FRAMES[romanPanicCell(seconds)];
+  assert.equal(PANIC_DELAY, 10);
   assert.equal(romanPanicCell(0), -1);
-  assert.equal(PANIC_DELAY, 5);
-  assert.equal(romanPanicCell(3.5), -1);
-  assert.equal(romanPanicCell(5), -1);
-  assert.equal(sourceFrame(5.01), 6, 'raises his hands first');
-  assert.ok(sourceFrame(6) >= 11 && sourceFrame(6) < 55, 'then clutches his head');
-  assert.ok(sourceFrame(7.6) >= 55 && sourceFrame(7.6) < 81, 'then turns away');
+  assert.equal(romanPanicCell(PANIC_DELAY - 1.5), -1);
+  assert.equal(romanPanicCell(PANIC_DELAY), -1);
+  assert.equal(sourceFrame(PANIC_DELAY + .01), 6, 'raises his hands first');
+  assert.ok(sourceFrame(PANIC_DELAY + 1) >= 11 && sourceFrame(PANIC_DELAY + 1) < 55, 'then clutches his head');
+  assert.ok(sourceFrame(PANIC_DELAY + 2.6) >= 55 && sourceFrame(PANIC_DELAY + 2.6) < 81, 'then turns away');
 });
 
 test('Roman keeps clutching and turning his head while the delay lasts', () => {
   const seen = new Set();
-  for (let t = 10; t < 15; t += 1 / 24) seen.add(PANIC_SOURCE_FRAMES[romanPanicCell(t)]);
+  for (let t = PANIC_DELAY + 5; t < PANIC_DELAY + 10; t += 1 / 24) seen.add(PANIC_SOURCE_FRAMES[romanPanicCell(t)]);
   assert.ok(seen.has(29) && seen.has(67));
   assert.ok(![6, 7, 8, 9, 10].some(f => seen.has(f)), 'never drops his hands again');
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../engine.js';
-import { romanPanicCell } from '../animations.js';
+import { romanPanicCell, PANIC_DELAY } from '../animations.js';
 import { hitTable, hitStation } from '../render.js';
 import { HALL } from '../viewport.js';
 
@@ -11,28 +11,28 @@ const item = (id, state, extra = {}) => ({ id, type: 'beer', state, party: 1, ta
 const panics = game => romanPanicCell(game.romanDelay()) >= 0;
 function dirtyTable(game, id, dishes = 2) { Object.assign(game.tables[id - 1], { state: 'dirty', dirty: dishes, party: null }); }
 
-test('an order finished within five seconds never makes the barman panic', () => {
+test('an order picked up before the delay never makes the barman panic', () => {
     const game = new Game();
     game.items.push(item(1, 'queued', { left: 2 }));
     run(game, 3);
     assert.equal(game.items[0].state, 'ready');
     game.panel = true;
     game.load(1);
-    run(game, 10);
+    run(game, PANIC_DELAY + 5);
     assert.equal(panics(game), false);
 });
 
 test('every order has its own clock: finishing one keeps the panic of another', () => {
     const game = new Game();
     game.items.push(item(1, 'queued', { left: 1 }));
-    run(game, 3);
+    run(game, PANIC_DELAY - 2);
     game.items.push(item(2, 'queued', { left: 1, accepted: game.time, party: 2 }));
     run(game, 2.5);
-    assert.equal(panics(game), true, 'the first order is 5.5 s old');
+    assert.equal(panics(game), true, 'the first order is half a second past the delay');
     game.panel = true;
     game.load(1);
     assert.equal(panics(game), false, 'the second order is only 2.5 s old');
-    run(game, 3);
+    run(game, PANIC_DELAY - 2);
     assert.equal(panics(game), true, 'now the second one is late too');
     game.panel = true;
     game.load(2);

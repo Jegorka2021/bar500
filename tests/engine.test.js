@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, MENU, TABLES, STATIONS, START, pathfind, walkable } from '../engine.js';
-import { romanPanicCell } from '../animations.js';
+import { romanPanicCell, PANIC_DELAY } from '../animations.js';
 
 const run = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.tick(1 / 60); };
 const item = (id, state, extra = {}) => ({ id, type: 'beer', state, party: 1, table: 1, left: 0, accepted: 0, ...extra });
@@ -28,11 +28,11 @@ test('dirty dishes are washed only after the washing action finishes', () => {
     assert.equal(game.v.action, null);
 });
 
-test('the barman panics five seconds after the order is taken and until it is picked up', () => {
+test('the barman panics ten seconds after the order is taken and until it is picked up', () => {
     const game = new Game();
     game.items.push(item(99, 'queued', { left: 7 }));
-    run(game, 4.9);
-    assert.equal(romanPanicCell(game.romanDelay()), -1, 'calm for the first five seconds');
+    run(game, PANIC_DELAY - .1);
+    assert.equal(romanPanicCell(game.romanDelay()), -1, 'calm for the first ten seconds');
     run(game, .3);
     assert.ok(romanPanicCell(game.romanDelay()) >= 0);
     run(game, 2);

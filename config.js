@@ -45,7 +45,7 @@ export const BALANCE = {
     patienceGrace: 10,          // guests wait this long for the waiter before their mood drops
 
     // Bar.
-    panicDelayMs: 5000,         // the barman stays calm this long after an order is taken
+    panicDelayMs: 10000,        // the barman stays calm this long after an order is taken
     trayCapacity: 3,
     counterSlots: 5
 };

@@ -17,7 +17,7 @@ test('the balance holds the values the game was designed around', () => {
     assert.equal(BALANCE.targetTables, 8);
     assert.deepEqual([BALANCE.guestsMin, BALANCE.guestsMax], [2, 3]);
     assert.deepEqual([BALANCE.ordersMin, BALANCE.ordersMax], [1, 3]);
-    assert.equal(BALANCE.panicDelayMs, 5000);
+    assert.equal(BALANCE.panicDelayMs, 10000);
 });
 
 test('every table seats two or three guests, never one and never more than it holds', () => {
