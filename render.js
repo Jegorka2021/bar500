@@ -39,8 +39,12 @@ const LAYOUT = [
     }
 ];
 const STATUS = { choosing: 'VYBÍRAJÍ', order: 'OBJEDNAT', waiting: 'ČEKAJÍ', eating: 'JEDÍ', linger: 'POVÍDAJÍ SI', pay: 'ZAPLATIT', dirty: 'UKLIDIT' };
-// The kitchen seen through the pass, the dishwasher's window and the two station areas, in hall pixels.
-const KITCHEN = [1175, 326, 158, 73], SINK_WINDOW = [521, 315, 89, 82];
+// The dishwasher's window and the two station areas, in hall pixels.
+const SINK_WINDOW = [521, 315, 89, 82];
+// The kitchen window between the taps and the pass: where one frame of assets/scene/cook.webp lies in the hall
+// (the picture holds three frames of stirring at COOK_SCALE picture pixels per hall pixel), the order they play in,
+// where the steam leaves the pan and how high it rises.
+const COOK = [1114, 289, 58, 115], COOK_SCALE = 2, COOK_STIR = [0, 1, 2, 1], COOK_PAN = [1154, 365], COOK_STEAM = 30;
 // Sink: the door from its sign down to the MYČKA plate. Pass: the bar, cut back where table 2 and its label begin.
 const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1345, 420], [655, 420, 1180, 600]];
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
@@ -67,7 +71,7 @@ export function renderer(canvas) {
         hall: image('assets/scene/hall.webp'),
         hallSprites: image('assets/scene/hall-sprites.webp'),
         sprites: image('assets/scene/sprites.webp'),
-        kitchen: image('assets/scene/kitchen.webp'),
+        cook: image('assets/scene/cook.webp'),
         call: image('assets/animations/natasha-call.webp'),
         walk: image('assets/animations/vasek-walk.webp'),
         panic: image('assets/animations/roman-panic.webp')
@@ -150,27 +154,21 @@ export function renderer(canvas) {
         if (t.state === 'dirty') prop('plate', ...place.slots[1], place.scale * (t.dirty > 1 ? 1 : .8));
     }
 
-    // Two cooks at work behind the pass. They fill the black panel; ready orders are drawn in front of them.
-    function kitchen(g, time) {
-        const [x, y, w, h] = KITCHEN, k = art.kitchen.naturalWidth / w, still = reducedMotion.matches || g.paused;
-        c.save();
-        c.beginPath();
-        c.rect(x, y, w, h);
-        c.clip();
-        c.drawImage(art.kitchen, x, y, w, h);
-        if (!still) {
-            // Each cook's strip of the picture bobs by one pixel: the left one tosses the pan, the right one plates.
-            for (const [from, to, speed] of [[.03, .36, 7], [.64, .86, 3.2]]) {
-                const lift = Math.sin(time * speed) > .3 ? -1 : 0;
-                if (lift) c.drawImage(art.kitchen, from * w * k, 0, (to - from) * w * k, h * .74 * k, x + from * w, y + lift, (to - from) * w, h * .74);
-            }
-            const flame = .5 + .5 * Math.sin(time * 23);
-            rect(x + w * .275, y + h * .7 - flame * 2, 6, 2 + flame * 2, '#ffb84d99');
+    // The cook deep in the kitchen, seen through the narrow window between the taps and the pass:
+    // he stirs the pan, and a thin wisp of steam rises from it.
+    function cook(g, time) {
+        const [x, y, w, h] = COOK, still = reducedMotion.matches || g.paused;
+        // He stirs a little faster while a burger is on the stove.
+        const busy = g.items.some(i => i.type === 'burger' && i.state === 'preparing');
+        const frame = still ? 0 : COOK_STIR[Math.floor(time * (busy ? 7 : 4)) % COOK_STIR.length];
+        c.drawImage(art.cook, frame * w * COOK_SCALE, 0, w * COOK_SCALE, h * COOK_SCALE, x, y, w, h);
+        if (still) return;
+        const [px, py] = COOK_PAN;
+        for (let i = 0; i < 14; i++) {
+            const k = (i / 14 + time * .35) % 1;
+            c.fillStyle = `rgba(236,232,224,${(.6 * (1 - k)).toFixed(2)})`;
+            c.fillRect(px + Math.sin(k * 8 + time * 2) * (1 + k * 2.5), py - k * COOK_STEAM, 1.6, 2.2);
         }
-        // A little dimmer than the hall, so the orders on the counter stand out.
-        rect(x, y, w, h, '#0d090755');
-        c.restore();
-        if (g.items.some(i => i.type === 'burger' && i.state === 'preparing')) steam(x + w * .3, y + h * .55, time, .7);
     }
     // The dishwasher in her window. Idle: the hall picture itself. Calling: she waves Vašek over.
     function sink(g) {
@@ -247,7 +245,7 @@ export function renderer(canvas) {
             c.drawImage(art.panic, r.x, r.y, r.width, r.height, 908, 292, 134, 125);
             hallSprite('counter');
         }
-        kitchen(g, time);
+        cook(g, time);
         sink(g);
         g.counter().forEach((item, n) => prop(item.type, COUNTER[n], 404, COUNTER_SCALE[item.type]));
         if (g.items.some(i => i.state === 'preparing')) steam(862, 334, time, 1.2);
