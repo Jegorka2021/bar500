@@ -2,7 +2,7 @@ import { STATIONS } from './engine.js';
 import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, fitHall } from './viewport.js';
-import { GUESTS, guestKey } from './guests.js';
+import { GUESTS, GUEST_SCALE, guestKey } from './guests.js';
 import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
@@ -34,7 +34,7 @@ const LAYOUT = [
         slots: [[255, 716], [470, 712], [350, 738], [215, 738]]
     },
     {
-        depth: 900, hit: [[1230, 600, 1318, 640], [1380, 584, 1700, 640], [1230, 640, 1700, 777]], emptyTop: 690, label: [1640, 528], scale: .48,
+        depth: 900, hit: [[1230, 600, 1318, 640], [1380, 584, 1700, 640], [1230, 640, 1700, 777]], emptyTop: 690, label: [1640, 520], scale: .48,
         slots: [[1390, 710], [1500, 708], [1445, 735], [1550, 722]]
     }
 ];
@@ -142,7 +142,7 @@ export function renderer(canvas) {
         if (party) {
             const key = guestKey(t.id, party.size), [x, y, w, h] = GUESTS[key];
             if (!reducedMotion.matches) frame = guestFrame(t.state, elapsed, beer >= 0);
-            c.drawImage(guests[key], frame * w, 0, w, h, x, y, w, h);
+            c.drawImage(guests[key], frame * w * GUEST_SCALE, 0, w * GUEST_SCALE, h * GUEST_SCALE, x, y, w, h);
         }
         if (t.state === 'pay') prop('bill', ...place.slots[1], place.scale);
         // While a guest drinks, that beer is in the hand, not on the table.
