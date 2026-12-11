@@ -80,12 +80,16 @@ export function guestPose(tableState, elapsedSeconds) {
     return 'gesture';
 }
 
-// 0 = the drink stands on the table, 1 = it is at the guest's mouth.
-export function drinkLift(tableState, elapsedSeconds) {
+// Frames of a guests strip (guests.js).
+export const GUEST_FRAME = { rest: 0, gesture: 1, drink: 2 };
+
+// Which frame a table's guests show. Talking alternates rest and gesture; the drinking frame needs a beer on the table.
+export function guestFrame(tableState, elapsedSeconds, hasBeer = false) {
     const pose = guestPose(tableState, elapsedSeconds);
-    const frame = Math.max(0, elapsedSeconds) * REFERENCE_FPS % GUEST_CYCLE_FRAMES;
-    if (pose === 'raise-drink') return (frame - 22) / 22;
-    if (pose === 'hold-drink' || pose === 'sip') return 1;
-    if (pose === 'lower-drink') return 1 - (frame - 82) / 17;
-    return 0;
+    if (pose === 'gesture') return GUEST_FRAME.gesture;
+    if (pose === 'hold-drink' || pose === 'sip') return hasBeer ? GUEST_FRAME.drink : GUEST_FRAME.rest;
+    if (pose !== 'talk') return GUEST_FRAME.rest;
+    // A short gesture every two seconds of conversation.
+    const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
+    return seconds % 2 >= 1.3 ? GUEST_FRAME.gesture : GUEST_FRAME.rest;
 }

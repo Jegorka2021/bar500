@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gaitFrame, romanPanicCell, guestPose, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, drinkLift, sinkCallCell, sinkCallRect, SINK_CALL } from '../animations.js';
+import { gaitFrame, romanPanicCell, guestPose, guestFrame, GUEST_FRAME, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL } from '../animations.js';
+import { GUESTS, guestKey } from '../guests.js';
+import { TABLES } from '../engine.js';
+import { BALANCE } from '../config.js';
+import { HALL } from '../viewport.js';
 
 test('Vašek gait follows the 24 fps walk reference and loops the clean 27-frame segment', () => {
   assert.equal(gaitFrame(0), 72);
@@ -41,12 +45,30 @@ test('every panic cell fits its sheet', () => {
   });
 });
 
-test('the drink rises to the mouth and returns to the table', () => {
-  assert.equal(drinkLift('eating', 0.5), 0);
-  assert.ok(drinkLift('eating', 1.3) > 0 && drinkLift('eating', 1.3) < 1);
-  assert.equal(drinkLift('eating', 3), 1);
-  assert.ok(drinkLift('eating', 3.8) > 0 && drinkLift('eating', 3.8) < 1);
-  assert.equal(drinkLift('waiting', 3), 0);
+test('guests rest, gesture while talking and drink only when a beer is on the table', () => {
+  const { rest, gesture, drink } = GUEST_FRAME;
+  assert.equal(guestFrame('waiting', 0.5), rest);
+  assert.equal(guestFrame('waiting', 1.5), gesture, 'a gesture now and then while they talk');
+  assert.equal(guestFrame('linger', 3.6), gesture);
+  assert.equal(guestFrame('eating', 2.2, true), drink);
+  assert.equal(guestFrame('eating', 3.0, true), drink);
+  assert.equal(guestFrame('eating', 3.0, false), rest, 'no beer, nothing to drink');
+  assert.equal(guestFrame('eating', 4.5, true), gesture);
+  assert.equal(guestFrame('eating', 0.3, true), rest);
+  for (const state of ['order', 'pay', 'dirty', 'free']) assert.equal(guestFrame(state, 2.2, true), rest);
+});
+
+test('every table has a picture of guests for every party size it can seat', () => {
+  TABLES.forEach((table, n) => {
+    for (let size = BALANCE.guestsMin; size <= Math.min(BALANCE.guestsMax, table.seats); size++) {
+      const box = GUESTS[guestKey(n + 1, size)];
+      assert.ok(box, `table ${n + 1}, party of ${size}`);
+      const [x, y, w, h] = box;
+      assert.ok(x >= 0 && y >= 0 && x + w <= HALL.width && y + h <= HALL.height, 'the picture lies inside the hall');
+    }
+  });
+  assert.equal(guestKey(1, 1), '1-2');
+  assert.equal(guestKey(4, 9), '4-3');
 });
 
 test('guests talk while waiting and loop conversation, toast, sip, lower, and gesture while eating', () => {

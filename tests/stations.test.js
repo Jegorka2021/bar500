@@ -108,7 +108,7 @@ test('table 1 and the sink are apart: the door with its window is the sink, the 
         assert.equal(hitStation(x, y), 'sink', `sink at ${x}, ${y}`);
         assert.equal(hitTable(occupied, x, y), false);
     }
-    for (const [x, y] of [[470, 560], [392, 480], [530, 480], [398, 418], [600, 600], [360, 560]]) {
+    for (const [x, y] of [[470, 560], [392, 480], [530, 480], [398, 406], [600, 560], [360, 560], [610, 480]]) {
         assert.equal(hitTable(occupied, x, y), true, `table at ${x}, ${y}`);
         assert.equal(hitStation(x, y), null);
     }
