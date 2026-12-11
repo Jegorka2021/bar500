@@ -339,6 +339,13 @@ small {
     gap: 8px
 }
 
+/* The one button of the menu: its label is as large as the plate allows. */
+.menu .buttons button {
+    font-size: clamp(21px, 7.5dvh, 30px);
+    line-height: 1.1;
+    letter-spacing: .5px
+}
+
 /* Shift result: equal side padding keeps the text on the true screen centre beside a notch. */
 #overlay.result {
     padding-inline: calc(max(var(--left), var(--right)) + 12px);

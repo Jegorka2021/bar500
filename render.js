@@ -15,13 +15,17 @@ export function project(x, y) {
 // Guests drawn from the first poster's atlas are moved onto the hall's chairs with these offsets.
 const T2_MAN = [655, -170], T2_WOMAN = [695, -170], T3_GUEST = [-479, -151], T4_GUEST = [606, -149];
 const shift = ([x, y], [dx, dy]) => [x + dx, y + dy];
+// Outline of the back of the green chair right of table 4 in the hall picture: it is painted over whoever sits on it.
+const T4_RIGHT_CHAIR = [[1625, 655], [1639, 653], [1679, 670], [1689, 679], [1690, 688], [1683, 706], [1673, 743], [1665, 777], [1654, 777], [1653, 751], [1639, 735], [1611, 704], [1610, 696], [1616, 667]];
 
 // Hall-space layout of the four tables painted in the sketch.
 // hit: touch rectangles of an occupied table (a free one answers only below emptyTop); the rectangles of
 // different tables, their label plates and the stations never share a point;
 // guests: the two who always sit there; third: the guest who joins a party of three.
 // A guest may be mirrored around the hall column `mirror`, shrunk by `scale` around `foot`,
-// take the next clothes (`next`) and get the chair back in `cover` painted over them again.
+// take the next clothes (`next`) and get the chair back painted over them again: `cover` is a rounded
+// rectangle of the hall picture (the guest then shows only above its lower edge), `mask` an exact outline
+// (the guest then shows only above the row `cut`).
 const LAYOUT = [
     {
         // Table 1 stands in front of the LABORATOŘE door: its touch area stops left of the door
@@ -45,14 +49,14 @@ const LAYOUT = [
         depth: 900, hit: [[120, 584, 222, 644], [120, 644, 600, 777]], emptyTop: 690, label: [320, 600], scale: .48,
         slots: [[255, 716], [470, 712], [350, 738], [215, 738]],
         under: [], over: ['f3', 'f3b'],
-        guests: [{ key: 's4', at: T3_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T3_GUEST, neck: [674, 788], sway: -1, next: 1, mirror: 360 }],
+        guests: [{ key: 's4', at: T3_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T3_GUEST, neck: [674, 788], sway: -1, next: 1, mirror: 349 }],
         drinker: { mouth: shift([722, 796], T3_GUEST), elbow: shift([706, 852], T3_GUEST), sleeve: ['#3d3b5c', '#7c483a', '#56665a'] }
     },
     {
         depth: 900, hit: [[1230, 600, 1318, 640], [1230, 640, 1700, 777]], emptyTop: 690, label: [1450, 600], scale: .48,
         slots: [[1390, 710], [1500, 708], [1445, 735], [1550, 722]],
         under: [], over: ['f4'],
-        guests: [{ key: 's4', at: T4_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T4_GUEST, neck: [674, 788], sway: -1, next: 2, mirror: 1485 }],
+        guests: [{ key: 's4', at: T4_GUEST, neck: [674, 788], sway: 1, drinker: true }, { key: 's4', at: T4_GUEST, neck: [674, 788], sway: -1, next: 2, mirror: 1464, mask: T4_RIGHT_CHAIR, cut: 704 }],
         drinker: { mouth: shift([722, 796], T4_GUEST), elbow: shift([706, 852], T4_GUEST), sleeve: ['#3d3b5c', '#7c483a', '#56665a'] }
     }
 ];
@@ -161,7 +165,8 @@ export function renderer(canvas) {
         if (person.hall === 'cB') { hallSprite('cB' + variant); return; }
         c.save();
         // Whoever sits behind a chair back shows only above the seat.
-        if (person.cover) { c.beginPath(); c.rect(0, 0, HALL.width, person.cover[1] + person.cover[3] - 2); c.clip(); }
+        const cut = person.cut ?? (person.cover ? person.cover[1] + person.cover[3] - 2 : 0);
+        if (cut) { c.beginPath(); c.rect(0, 0, HALL.width, cut); c.clip(); }
         if (person.mirror) { c.translate(person.mirror * 2, 0); c.scale(-1, 1); }
         if (person.scale) { c.translate(...person.foot); c.scale(person.scale, person.scale); c.translate(-person.foot[0], -person.foot[1]); }
         if (person.key) posterSprite(`${person.key}B${variant}`, person.at);
@@ -181,6 +186,14 @@ export function renderer(canvas) {
         c.restore();
         c.restore();
         // The back of the chair this guest sits on, straight from the hall picture.
+        if (person.mask) {
+            c.save();
+            c.beginPath();
+            person.mask.forEach(([x, y], n) => n ? c.lineTo(x, y) : c.moveTo(x, y));
+            c.clip();
+            c.drawImage(art.hall, 0, 0);
+            c.restore();
+        }
         if (person.cover) {
             const [x, y, w, h] = person.cover;
             c.save();
