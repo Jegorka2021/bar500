@@ -1,7 +1,7 @@
 import { STATIONS } from './engine.js';
 import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
-import { HALL, fitHall } from './viewport.js';
+import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, guestKey } from './guests.js';
 import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY } from './animations.js';
 
@@ -68,7 +68,7 @@ const image = src => { const im = new Image(); im.src = src; return im; };
 
 export function renderer(canvas) {
     const art = {
-        hall: image('assets/scene/hall.webp'),
+        hall: image('assets/scene/hall-wide.webp'),
         hallSprites: image('assets/scene/hall-sprites.webp'),
         sprites: image('assets/scene/sprites.webp'),
         cook: image('assets/scene/cook.webp'),
@@ -237,7 +237,7 @@ export function renderer(canvas) {
     }
 
     function drawHall(g, time, panicCell, light) {
-        c.drawImage(art.hall, 0, 0);
+        c.drawImage(art.hall, -PICTURE.x, -PICTURE.y);
         if (light) headlight(1030, 140, 44, light);
         if (panicCell < 0) hallSprite('roman');
         else {
