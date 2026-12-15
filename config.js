@@ -47,5 +47,9 @@ export const BALANCE = {
     // Bar.
     panicDelayMs: 10000,        // the barman stays calm this long after an order is taken
     trayCapacity: 3,
-    counterSlots: 5
+    counterSlots: 5,
+
+    // The onlooker at the window. He changes nothing in the shift.
+    onlookerEvery: 30,          // his head comes up over the sill this often…
+    onlookerStay: 5             // …and looks into the hall for this long
 };

@@ -3,7 +3,8 @@ import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, guestKey } from './guests.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY } from './animations.js';
+import { PANE, ONLOOKERS } from './street.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -50,6 +51,8 @@ const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1345, 420], [6
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 // Ready orders stand on the black panel beside the taps, at most five at a time.
 const COUNTER = [1196, 1229, 1262, 1295, 1326], COUNTER_SCALE = { coffee: .3, beer: .34, burger: .28 };
+// The lowest point of the window pane: under it an onlooker is out of sight.
+const PANE_BOTTOM = Math.max(...PANE.map(p => p[1]));
 const CAPTION_FONT = '"Roboto Condensed","Avenir Next Condensed","Arial Narrow",sans-serif-condensed,sans-serif';
 
 export function hitTable(t, x, y) {
@@ -78,9 +81,10 @@ export function renderer(canvas) {
     };
     // One strip of guests per table and party size.
     const guests = Object.fromEntries(Object.keys(GUESTS).map(key => [key, image(`assets/guests/t${key}.webp`)]));
+    const street = ONLOOKERS.map(o => image(o.picture));
     const c = canvas.getContext('2d');
     let facing = 1, lastX = null, lastY = null;
-    const loaded = () => [...Object.values(art), ...Object.values(guests)].every(im => im.complete && im.naturalWidth > 0);
+    const loaded = () => [...Object.values(art), ...Object.values(guests), ...street].every(im => im.complete && im.naturalWidth > 0);
     const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
 
     // A hall sprite exactly where it is in the sketch.
@@ -236,8 +240,33 @@ export function renderer(canvas) {
         }
     }
 
+    // Someone on the street peeks into the hall over the window sill (street.js; when — animations.js).
+    // He is behind the glass: cut by the pane, so the sill and the frame hide everything but the head.
+    function onlookers(g) {
+        const presence = onlookerPresence(g.time);
+        if (!presence) return;
+        const still = reducedMotion.matches, away = still ? 0 : (1 - presence) ** 3;
+        // While he looks he leans a little from side to side, as someone trying to see more of the hall would.
+        const sway = still ? 0 : Math.sin(g.time * 2.6) * (1 - away);
+        c.save();
+        c.beginPath();
+        PANE.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+        c.closePath();
+        c.clip();
+        ONLOOKERS.forEach(({ box: [x, y, w, h] }, n) => {
+            c.save();
+            // Ducked, the top of his head is under the sill; he comes up with the head a little tilted.
+            c.translate(x + w / 2 + sway * 2.5, y + h + away * (PANE_BOTTOM - y + 8));
+            c.rotate(away * .1 + sway * .03);
+            c.drawImage(street[n], -w / 2, -h, w, h);
+            c.restore();
+        });
+        c.restore();
+    }
+
     function drawHall(g, time, panicCell, light) {
         c.drawImage(art.hall, -PICTURE.x, -PICTURE.y);
+        onlookers(g);
         if (light) headlight(1030, 140, 44, light);
         if (panicCell < 0) hallSprite('roman');
         else {

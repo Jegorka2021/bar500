@@ -93,3 +93,18 @@ export function guestFrame(tableState, elapsedSeconds, hasBeer = false) {
     const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
     return seconds % 2 >= 1.3 ? GUEST_FRAME.gesture : GUEST_FRAME.rest;
 }
+
+// The onlooker at the window (street.js). Every `every` seconds of the shift his head is up over the sill for
+// `stay` seconds; coming up takes `step` seconds before that, ducking back the same after it.
+export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45 };
+
+// How far his head is up: 0 while he is out of sight, 1 while he looks into the hall.
+// The first visit comes `every` seconds into the shift, not at its start.
+export function onlookerPresence(shiftSeconds) {
+    const { every, stay, step } = ONLOOKER, time = Number.isFinite(shiftSeconds) ? shiftSeconds : 0;
+    const visit = Math.floor((time + step) / every);
+    if (visit < 1) return 0;
+    // Seconds since his head was all the way up; negative while it is still coming up.
+    const looking = time - visit * every;
+    return Math.max(0, Math.min(1, (looking + step) / step, (stay + step - looking) / step));
+}
