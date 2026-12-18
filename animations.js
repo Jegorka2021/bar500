@@ -3,12 +3,10 @@ import { BALANCE } from './config.js';
 // Motion timings were sampled from all 121 frames (24 fps) of the project reference clips.
 // Vašek uses the clean side-walk segment from Animations/Vašek/...153010... (source frames 72-98).
 // Roman panic: neutral 0-5, raise 6-10, clutch 11-54, turn-away 55-80, return 81-87, hold-clutch 88-120.
-// Guests: talk 0-21, raise 22-43, hold 44-65, sip 66-81, lower 82-98, gesture 99-120.
 // Raw reference videos are never decoded at runtime; the game uses keyed sprite sheets cut from them.
 export const REFERENCE_FPS = 24;
 export const WALK_CYCLE_START = 72;
 export const WALK_CYCLE_LENGTH = 27;
-export const GUEST_CYCLE_FRAMES = 121;
 export const WALK_SHEET_COLUMNS = 9;
 export const WALK_SHEET_CELL_WIDTH = 250;
 export const WALK_SHEET_CELL_HEIGHT = 330;
@@ -67,31 +65,50 @@ export function panicSheetRect(cell) {
     return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };
 }
 
-export function guestPose(tableState, elapsedSeconds) {
-    if (tableState === 'choosing' || tableState === 'waiting' || tableState === 'linger') return 'talk';
-    if (tableState !== 'eating') return 'idle';
-    const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
-    const frame = Math.floor(seconds * REFERENCE_FPS) % GUEST_CYCLE_FRAMES;
-    if (frame < 22) return 'talk';
-    if (frame < 44) return 'raise-drink';
-    if (frame < 66) return 'hold-drink';
-    if (frame < 82) return 'sip';
-    if (frame < 99) return 'lower-drink';
-    return 'gesture';
+// Frames of a guests sheet (guests.js), in reading order — three in a row. The guests never look at the player:
+// talk, chat — they talk with each other; waiter — they look at Vašek at their table; call — they look out for him
+// and one of them raises a hand; worry, fret — the order is long in coming and they are worried;
+// happy, cheer, joy — it has arrived.
+export const GUEST_FRAME = { talk: 0, chat: 1, waiter: 2, call: 3, worry: 4, fret: 5, happy: 6, cheer: 7, joy: 8 };
+
+// What a table's guests are up to. attended: Vašek is at their table taking the order, serving or cashing up.
+export function guestMood(tableState, attended = false) {
+    if (attended && (tableState === 'order' || tableState === 'waiting' || tableState === 'pay')) return 'waiter';
+    if (tableState === 'order' || tableState === 'pay') return 'call';
+    if (tableState === 'waiting') return 'worry';
+    if (tableState === 'eating') return 'happy';
+    return 'talk';
 }
 
-// Frames of a guests strip (guests.js).
-export const GUEST_FRAME = { rest: 0, gesture: 1, drink: 2 };
+// The frames of every mood with the seconds each one stays.
+export const GUEST_CYCLES = {
+    talk: [['talk', 1.3], ['chat', 1]],
+    waiter: [['waiter', 1]],
+    call: [['call', 1], ['waiter', .7]],
+    worry: [['worry', 1.5], ['fret', 1.3]],
+    happy: [['happy', 1.2], ['cheer', 1], ['joy', 1]]
+};
 
-// Which frame a table's guests show. Talking alternates rest and gesture; the drinking frame needs a beer on the table.
-export function guestFrame(tableState, elapsedSeconds, hasBeer = false) {
-    const pose = guestPose(tableState, elapsedSeconds);
-    if (pose === 'gesture') return GUEST_FRAME.gesture;
-    if (pose === 'hold-drink' || pose === 'sip') return hasBeer ? GUEST_FRAME.drink : GUEST_FRAME.rest;
-    if (pose !== 'talk') return GUEST_FRAME.rest;
-    // A short gesture every two seconds of conversation.
-    const seconds = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
-    return seconds % 2 >= 1.3 ? GUEST_FRAME.gesture : GUEST_FRAME.rest;
+// Which frame a table's guests show after elapsedSeconds of their present state.
+export function guestFrame(tableState, elapsedSeconds, attended = false) {
+    const cycle = GUEST_CYCLES[guestMood(tableState, attended)], length = cycle.reduce((sum, [, stay]) => sum + stay, 0);
+    let left = (Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0) % length;
+    for (const [name, stay] of cycle) {
+        if (left < stay) return GUEST_FRAME[name];
+        left -= stay;
+    }
+    return GUEST_FRAME[cycle[0][0]];
+}
+
+// The sign for guests waiting at the door glows red like a warning lamp: it swells and fades once every `period`
+// seconds, smoothly and never down to dark (no blinking). Without motion it stays lit at `still`.
+export const QUEUE_PULSE = { period: 1.5, low: .45, still: .8 };
+
+// Brightness of that glow, from QUEUE_PULSE.low to 1.
+export function queuePulse(seconds, still = false) {
+    if (still || !Number.isFinite(seconds)) return QUEUE_PULSE.still;
+    const { period, low } = QUEUE_PULSE;
+    return low + (1 - low) * (.5 - .5 * Math.cos(2 * Math.PI * seconds / period));
 }
 
 // The cook in the kitchen window chops with a big knife (render.js draws him; assets/scene/cook.webp).

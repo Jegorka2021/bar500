@@ -2,9 +2,9 @@ import { STATIONS } from './engine.js';
 import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
-import { GUESTS, GUEST_SCALE, guestKey } from './guests.js';
+import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
 import { PANE, ONLOOKERS, ONLOOKER_SCALE, peekPose } from './street.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP } from './animations.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP, queuePulse } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -27,7 +27,7 @@ const LAYOUT = [
         slots: [[468, 563], [548, 556], [505, 552], [428, 562]]
     },
     {
-        depth: 713, hit: [[1190, 440, 1540, 574], [1322, 576, 1352, 636]], emptyTop: 525, label: [1360, 446], scale: .42,
+        depth: 713, hit: [[1190, 440, 1540, 574], [1322, 576, 1352, 636]], emptyTop: 525, label: [1360, 422], scale: .42,
         slots: [[1290, 566], [1395, 560], [1340, 580], [1460, 576]]
     },
     {
@@ -47,8 +47,22 @@ const SINK_WINDOW = [521, 315, 89, 82];
 // the cutting board, and the bits that jump off it at every chop: [sideways speed, upward speed, colour].
 const COOK = [1114, 289, 58, 115], COOK_SCALE = 2, COOK_BOARD = [1155, 368];
 const COOK_BITS = [[-30, 120, '#f08a2c'], [16, 150, '#f6a23a'], [36, 110, '#6fae3c'], [-10, 160, '#e9792a']];
-// Sink: the door from its sign down to the MYČKA plate. Pass: the bar, cut back where table 2 and its label begin.
-const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1345, 420], [655, 420, 1180, 600]];
+// Sink: the door from its sign down to the MYČKA plate. Pass: the bar, cut back where table 2 and its label begin
+// (the label sits above the hands its guests raise to call the waiter).
+const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1262, 420], [1262, 250, 1345, 398], [655, 420, 1180, 600]];
+// The painted ŘEPNÁ KAMPAŇ sign on the right wall (left, top, right, bottom; it hangs a little askew), and under it
+// the sign that tells how many guests wait at the door: level, as wide as the painted one, centred, a little below.
+// It is a warning light and not a control: no touch area reaches it (tests/queue.test.js).
+export const CAMPAIGN_SIGN = [1686, 86, 1787, 195];
+export const QUEUE_SIGN = { x: 1686, y: 203, w: 101, h: 58 };
+// How far its red glow reaches beyond the plate, in hall pixels.
+export const QUEUE_GLOW = 20;
+// Top of that sign (hall pixels) on a screen fitted like `fit` (fitHall) whose top `clear` CSS pixels are taken by
+// the score, the tray and the pause button. It hangs under the painted sign; only on very low phone screens, where
+// those cover the painted sign itself, it moves down just enough for its glow to stay clear of them.
+export function queueSignTop(fit, clear = 0) {
+    return Math.max(QUEUE_SIGN.y, (clear + 4 - fit.top) / fit.scale + QUEUE_GLOW);
+}
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 // Ready orders stand on the black panel beside the taps, at most five at a time.
 const COUNTER = [1196, 1229, 1262, 1295, 1326], COUNTER_SCALE = { coffee: .3, beer: .34, burger: .28 };
@@ -78,7 +92,7 @@ export function renderer(canvas) {
         walk: image('assets/animations/vasek-walk.webp'),
         panic: image('assets/animations/roman-panic.webp')
     };
-    // One strip of guests per table and party size.
+    // One sheet of guests per table and party size.
     const guests = Object.fromEntries(Object.keys(GUESTS).map(key => [key, image(`assets/guests/t${key}.webp`)]));
     const street = ONLOOKERS.map(o => image(o.picture));
     const c = canvas.getContext('2d');
@@ -139,22 +153,48 @@ export function renderer(canvas) {
     }
 
     // A table's guests and what stands in front of them. The guests are one picture cut from the hall itself,
-    // so nothing has to be layered around them; only the frame changes with what they are doing.
-    function table(t, now) {
+    // so nothing has to be layered around them; only the frame changes with how they feel: they talk with each
+    // other, look at Vašek while he is at their table, worry while the order is on its way and are happy once it is there.
+    function table(t, g) {
         const place = LAYOUT[t.id - 1], party = t.party;
-        const elapsed = party ? Math.max(0, now - party.since) : 0;
         const served = party?.items ? party.items.filter(i => i.state === 'delivered') : [];
-        const beer = served.findIndex(i => i.type === 'beer');
-        let frame = GUEST_FRAME.rest;
         if (party) {
-            const key = guestKey(t.id, party.size), [x, y, w, h] = GUESTS[key];
-            if (!reducedMotion.matches) frame = guestFrame(t.state, elapsed, beer >= 0);
-            c.drawImage(guests[key], frame * w * GUEST_SCALE, 0, w * GUEST_SCALE, h * GUEST_SCALE, x, y, w, h);
+            const key = guestKey(t.id, party.size), [x, y, w, h] = GUESTS[key], k = GUEST_SCALE;
+            // With reduced motion the mood still shows, in its first frame.
+            const elapsed = reducedMotion.matches ? 0 : Math.max(0, g.time - party.since);
+            const frame = guestFrame(t.state, elapsed, g.v.action?.id === t.id);
+            c.drawImage(guests[key], frame % GUEST_COLUMNS * w * k, Math.floor(frame / GUEST_COLUMNS) * h * k, w * k, h * k, x, y, w, h);
         }
         if (t.state === 'pay') prop('bill', ...place.slots[1], place.scale);
-        // While a guest drinks, that beer is in the hand, not on the table.
-        else served.slice(0, 4).forEach((item, n) => { if (frame !== GUEST_FRAME.drink || n !== beer) prop(item.type, ...place.slots[n], place.scale); });
+        else served.slice(0, 4).forEach((item, n) => prop(item.type, ...place.slots[n], place.scale));
         if (t.state === 'dirty') prop('plate', ...place.slots[1], place.scale * (t.dirty > 1 ? 1 : .8));
+    }
+
+    let queueTop = QUEUE_SIGN.y;
+    // Guests waiting at the door. Nothing here looks like the cream plates that answer a touch: a dark plate with
+    // two lines of text in a soft red glow that swells and fades like an alarm lamp (still with reduced motion).
+    function queueSign(count, time) {
+        const { x, w, h } = QUEUE_SIGN, y = queueTop, glow = queuePulse(time, reducedMotion.matches);
+        c.save();
+        // Canvas shadows ignore the transform, so the blur is given in screen pixels.
+        c.shadowColor = `rgba(255,40,24,${glow})`;
+        c.shadowBlur = QUEUE_GLOW * (.5 + .5 * glow) * c.getTransform().a;
+        c.fillStyle = '#7a120c';
+        // one shadow is too faint on the dark wall: three lie over each other
+        for (let pass = 0; pass < 3; pass++) c.fillRect(x, y, w, h);
+        c.restore();
+        rect(x - 2, y - 2, w + 4, h + 4, '#17110d');
+        rect(x - 1, y - 1, w + 2, h + 2, `rgb(${Math.round(150 + 90 * glow)},${Math.round(30 + 22 * glow)},${Math.round(22 + 14 * glow)})`);
+        rect(x, y, w, h, '#22100d');
+        const lines = ['ČEKAJÍ U', 'VCHODU: ' + count];
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        // Both lines in one size, the longer one filling the width.
+        c.font = `700 20px ${CAPTION_FONT}`;
+        const size = Math.min(22, 20 * (w - 12) / Math.max(...lines.map(line => c.measureText(line).width)));
+        c.font = `700 ${size}px ${CAPTION_FONT}`;
+        c.fillStyle = '#ffe2d2';
+        lines.forEach((line, n) => c.fillText(line, x + w / 2, y + h / 2 + (n - .5) * (size + 3) + 1));
     }
 
     // The cook deep in the kitchen, seen through the narrow window between the taps and the pass:
@@ -287,7 +327,7 @@ export function renderer(canvas) {
             c.ellipse(p.x, p.y, 26, 8, 0, 0, Math.PI * 2);
             c.stroke();
         }
-        const layers = g.tables.map(t => ({ depth: LAYOUT[t.id - 1].depth, draw: () => table(t, g.time) }));
+        const layers = g.tables.map(t => ({ depth: LAYOUT[t.id - 1].depth, draw: () => table(t, g) }));
         layers.push({ depth: project(g.v.x, g.v.y).y, draw: () => waiter(g) });
         layers.sort((a, b) => a.depth - b.depth).forEach(layer => layer.draw());
         // Labels stay on top: the art never hides a required action.
@@ -299,10 +339,11 @@ export function renderer(canvas) {
             rect(box.left + 1, box.bottom + 5, (box.w - 2) * t.party.s / 100, 5, t.party.s < 35 ? '#c8553a' : '#b9b15e');
         }
         plate('MYČKA', 563, 409, 22, g.v.dirty > 0);
-        if (g.queue.length) plate('ČEKAJÍ U VCHODU: ' + g.queue.length, 1650, 470, 22, true);
+        if (g.queue.length) queueSign(g.queue.length, time);
     }
 
-    return g => {
+    // clear: the height of the page's own bar over the top of the canvas (score, tray, pause), in CSS pixels.
+    return (g, clear = 0) => {
         // Backing store follows the canvas box, at most two device pixels per CSS pixel.
         const ratio = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
         if (!w || !h) return;
@@ -313,6 +354,7 @@ export function renderer(canvas) {
         c.setTransform(1, 0, 0, 1, 0, 0);
         rect(0, 0, canvas.width, canvas.height, '#0d0907');
         const fit = fitHall(w, h);
+        queueTop = queueSignTop(fit, clear);
         c.setTransform(fit.scale * ratio, 0, 0, fit.scale * ratio, fit.left * ratio, fit.top * ratio);
         if (!loaded()) { plate('Připravujeme bar…', HALL.width / 2, HALL.height / 2, 34); return; }
         const now = performance.now(), time = g.paused ? g.time : now / 1000;

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gaitFrame, romanPanicCell, guestPose, guestFrame, GUEST_FRAME, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL, cookChop, COOK_CHOP } from '../animations.js';
-import { GUESTS, GUEST_SCALE, guestKey } from '../guests.js';
+import { gaitFrame, romanPanicCell, guestMood, guestFrame, GUEST_FRAME, GUEST_CYCLES, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL, cookChop, COOK_CHOP } from '../animations.js';
+import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from '../guests.js';
 import { TABLES } from '../engine.js';
 import { BALANCE } from '../config.js';
 import { HALL } from '../viewport.js';
@@ -46,17 +46,41 @@ test('every panic cell fits its sheet', () => {
   });
 });
 
-test('guests rest, gesture while talking and drink only when a beer is on the table', () => {
-  const { rest, gesture, drink } = GUEST_FRAME;
-  assert.equal(guestFrame('waiting', 0.5), rest);
-  assert.equal(guestFrame('waiting', 1.5), gesture, 'a gesture now and then while they talk');
-  assert.equal(guestFrame('linger', 3.6), gesture);
-  assert.equal(guestFrame('eating', 2.2, true), drink);
-  assert.equal(guestFrame('eating', 3.0, true), drink);
-  assert.equal(guestFrame('eating', 3.0, false), rest, 'no beer, nothing to drink');
-  assert.equal(guestFrame('eating', 4.5, true), gesture);
-  assert.equal(guestFrame('eating', 0.3, true), rest);
-  for (const state of ['order', 'pay', 'dirty', 'free']) assert.equal(guestFrame(state, 2.2, true), rest);
+test('guests talk among themselves, call and watch the waiter, worry while waiting and are happy once served', () => {
+  for (const state of ['choosing', 'linger', 'dirty', 'free']) assert.equal(guestMood(state), 'talk', state);
+  assert.equal(guestMood('order'), 'call', 'they want to order');
+  assert.equal(guestMood('pay'), 'call', 'they want to pay');
+  assert.equal(guestMood('waiting'), 'worry', 'the order is on its way');
+  assert.equal(guestMood('eating'), 'happy', 'the order has arrived');
+  for (const state of ['order', 'waiting', 'pay']) assert.equal(guestMood(state, true), 'waiter', `${state}: Vašek is at the table`);
+  assert.equal(guestMood('eating', true), 'happy');
+  assert.equal(guestMood('choosing', true), 'talk');
+});
+
+test('every mood shows only its own frames, each for its time, in a loop', () => {
+  const { talk, chat, waiter, call, worry, fret, happy, cheer, joy } = GUEST_FRAME;
+  const seen = (state, attended = false) => { const out = new Set(); for (let t = 0; t < 12; t += .05) out.add(guestFrame(state, t, attended)); return [...out].sort(); };
+  assert.deepEqual(seen('choosing'), [talk, chat]);
+  assert.deepEqual(seen('linger'), [talk, chat]);
+  assert.deepEqual(seen('order'), [waiter, call]);
+  assert.deepEqual(seen('pay'), [waiter, call]);
+  assert.deepEqual(seen('waiting'), [worry, fret], 'worried all the time they wait');
+  assert.deepEqual(seen('eating'), [happy, cheer, joy], 'happy all the time they eat');
+  assert.deepEqual(seen('waiting', true), [waiter], 'they look at Vašek while he serves them');
+  assert.equal(guestFrame('waiting', 0), worry);
+  assert.equal(guestFrame('waiting', 1.6), fret);
+  assert.equal(guestFrame('waiting', 2.9), worry, 'the cycle starts again');
+  assert.equal(guestFrame('eating', 0), happy);
+  assert.equal(guestFrame('eating', 1.3), cheer);
+  assert.equal(guestFrame('eating', 2.3), joy);
+  assert.equal(guestFrame('order', 0), call, 'a hand goes up first');
+  assert.equal(guestFrame('eating', NaN), happy);
+  assert.equal(guestFrame('eating', -3), happy);
+  for (const [mood, cycle] of Object.entries(GUEST_CYCLES)) for (const [name, stay] of cycle) {
+    assert.ok(name in GUEST_FRAME, `${mood}: ${name} is a frame`);
+    assert.ok(stay >= .5, `${mood}: ${name} stays long enough to be read`);
+  }
+  assert.deepEqual(Object.values(GUEST_FRAME), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
 test('every table has a picture of guests for every party size it can seat', () => {
@@ -72,26 +96,15 @@ test('every table has a picture of guests for every party size it can seat', () 
   assert.equal(guestKey(4, 9), '4-3');
 });
 
-test('every guests strip holds its three frames at GUEST_SCALE picture pixels per hall pixel', () => {
+test('every guests sheet holds its nine frames, three in a row, at GUEST_SCALE picture pixels per hall pixel', () => {
+  const frames = Object.keys(GUEST_FRAME).length;
+  assert.equal(frames % GUEST_COLUMNS, 0);
   for (const [key, [, , w, h]] of Object.entries(GUESTS)) {
     const file = readFileSync(new URL(`../assets/guests/t${key}.webp`, import.meta.url));
     assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', `${key}: a WebP picture with transparency`);
-    assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [w * GUEST_SCALE * Object.keys(GUEST_FRAME).length, h * GUEST_SCALE], `${key}: strip size`);
+    assert.ok(Number.isInteger(w * GUEST_SCALE) && Number.isInteger(h * GUEST_SCALE), `${key}: a frame is whole pixels`);
+    assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [w * GUEST_SCALE * GUEST_COLUMNS, h * GUEST_SCALE * frames / GUEST_COLUMNS], `${key}: sheet size`);
   }
-});
-
-test('guests talk while waiting and loop conversation, toast, sip, lower, and gesture while eating', () => {
-  assert.equal(guestPose('choosing', 2), 'talk');
-  assert.equal(guestPose('waiting', 2), 'talk');
-  assert.equal(guestPose('eating', 0.5), 'talk');
-  assert.equal(guestPose('eating', 1.2), 'raise-drink');
-  assert.equal(guestPose('eating', 2.2), 'hold-drink');
-  assert.equal(guestPose('eating', 3.0), 'sip');
-  assert.equal(guestPose('eating', 3.7), 'lower-drink');
-  assert.equal(guestPose('eating', 4.5), 'gesture');
-  assert.equal(guestPose('eating', 5.1), 'talk');
-  assert.equal(guestPose('linger', 1.2), 'talk');
-  assert.equal(guestPose('pay', 1.2), 'idle');
 });
 
 test('the dishwasher raises her hand once and then loops the beckoning', () => {
