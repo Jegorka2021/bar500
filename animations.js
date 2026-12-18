@@ -127,9 +127,8 @@ export function cookChop(seconds, busy = false) {
 }
 
 // The onlookers at the window (street.js). Every `every` seconds of the shift one of them looks in for `stay`
-// seconds; leaning in takes `step` seconds before that, slipping away the same after it.
-// While he looks, his eyes go to one side for `glance` seconds, then to the other, and so on.
-export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45, glance: .4 };
+// seconds; coming out from behind the window post takes `step` seconds before that, going back the same after it.
+export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .3 };
 
 // Which visit is on: 1 for the first, 2 for the second…, 0 before the first one.
 // The onlookers take turns by this number. The first visit comes `every` seconds into the shift.
@@ -138,22 +137,19 @@ export function onlookerVisit(shiftSeconds) {
     return Math.max(0, Math.floor((time + ONLOOKER.step) / ONLOOKER.every));
 }
 
-// How far he has leaned in: 0 while he is out of sight, 1 while he looks into the hall.
+// How far he has come out: 0 while he is out of sight, 1 while he looks into the hall.
 export function onlookerPresence(shiftSeconds) {
     const { every, stay, step } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
     if (visit < 1) return 0;
-    // Seconds since he was all the way in; negative while he is still leaning in.
+    // Seconds since he was all the way in; negative while he is still coming out.
     const looking = shiftSeconds - visit * every;
-    return Math.max(0, Math.min(1, (looking + step) / step, (stay + step - looking) / step));
+    return Math.max(0, Math.min(1, looking / step + 1, (stay - looking) / step + 1));
 }
 
-// Where his eyes are: -1 to the left, 1 to the right, 0 straight ahead.
-// He looks ahead as he arrives and just before he goes, and from side to side in between.
-export function onlookerLook(shiftSeconds) {
-    const { every, stay, glance } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
-    if (visit < 1) return 0;
-    // Whole glances only: half a glance of looking ahead before the first one and at least as much after the last.
-    const glances = Math.floor((stay - glance) / glance + 1e-9), n = Math.floor((shiftSeconds - visit * every - glance / 2) / glance + 1e-9);
-    if (n < 0 || n >= glances) return 0;
-    return n % 2 ? 1 : -1;
+// Which of the `poses` of his sheet he is in. He turns his head once, over the whole time he looks in:
+// the first pose as he comes out, the last one as he goes — he does not turn back and does not linger.
+export function onlookerPose(shiftSeconds, poses) {
+    const { every, stay } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
+    if (visit < 1 || !(poses > 0)) return 0;
+    return Math.max(0, Math.min(poses - 1, Math.floor((shiftSeconds - visit * every) / stay * poses + 1e-9)));
 }

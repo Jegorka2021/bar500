@@ -3,8 +3,8 @@ import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
-import { PANE, ONLOOKERS, ONLOOKER_SCALE, peekPose } from './street.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP, queueBlink } from './animations.js';
+import { PANE, ONLOOKERS, ONLOOKER_SCALE, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, leanPose } from './street.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerPose, cookChop, COOK_CHOP, queueBlink } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -276,25 +276,27 @@ export function renderer(canvas) {
         }
     }
 
-    // Someone on the street leans in from the corner of the window and looks around the hall
-    // (who and where — street.js; when — animations.js). He is behind the glass: cut by the pane,
-    // so the sill and the frame hide everything but the head.
+    // One of the brothers comes out from behind the right post of the window, looks over the hall, turning
+    // his head, and goes back (who and where — street.js; when — animations.js). He is behind the glass,
+    // seen from the waist up: cut by the pane, so the sill and the post hide the rest of him, and the scale
+    // on the sill stays in front of him.
     function onlookers(g) {
         const presence = onlookerPresence(g.time);
         if (!presence) return;
         const still = reducedMotion.matches, n = (onlookerVisit(g.time) - 1) % ONLOOKERS.length;
-        const { size: [w, h], neck: [nx, ny] } = ONLOOKERS[n], look = still ? 0 : onlookerLook(g.time);
-        const pose = peekPose(still ? 0 : (1 - presence) ** 3);
-        c.save();
-        c.beginPath();
-        PANE.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-        c.closePath();
-        c.clip();
-        // The head follows the eyes a little.
-        c.translate(pose.x + look * 1.2, pose.y);
-        c.rotate(pose.angle + look * .015);
-        c.drawImage(street[n], (look + 1) * w * ONLOOKER_SCALE, 0, w * ONLOOKER_SCALE, h * ONLOOKER_SCALE, -nx, -ny, w, h);
-        c.restore();
+        const pose = still ? ONLOOKER_STILL : onlookerPose(g.time, ONLOOKER_POSES);
+        const [x, y] = leanPose(still ? 0 : (1 - presence) ** 3), [, , w, h] = ONLOOKER_BOX, s = ONLOOKER_SCALE;
+        const within = (outline, draw) => {
+            c.save();
+            c.beginPath();
+            outline.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py));
+            c.closePath();
+            c.clip();
+            draw();
+            c.restore();
+        };
+        within(PANE, () => c.drawImage(street[n], pose % ONLOOKER_COLUMNS * w * s, Math.floor(pose / ONLOOKER_COLUMNS) * h * s, w * s, h * s, x, y, w, h));
+        within(SILL_FRONT, () => c.drawImage(art.hall, -PICTURE.x, -PICTURE.y));
     }
 
     function drawHall(g, time, panicCell, light) {
