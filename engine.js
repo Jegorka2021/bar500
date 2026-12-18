@@ -20,7 +20,8 @@ export function pathfind(a,b){const key=(x,y)=>x+','+y,s={x:Math.round(a.x/8)*8,
 // Nothing here uses real timers: every delay is a comparison with this.time inside tick(),
 // so a paused, finished or restarted shift cannot fire anything late.
 // this.effects lists what just happened for the page to answer with a sound or a light:
-// 'order' an order was taken, 'pay' a table paid, 'tip' it left a tip, 'clear' dishes were taken off a table.
+// 'order' an order was taken, 'pay' a table paid, 'tip' it left a tip, 'clear' dishes were taken off a table,
+// 'ready' a drink or a dish is ready at its station ('bar' or 'kitchen').
 export class Game{
 // options.random replaces Math.random (tests), options.balance overrides single BALANCE values.
 constructor(tutorial=false,{random=Math.random,balance={}}={}){Object.assign(this,{tutorial,random,rules:{...BALANCE,...balance},time:0,phase:'playing',paused:false,nextArrival:0,closed:false,serial:0,queue:[],items:[],panel:false,message:'Klepněte na stůl a přijměte objednávku.',effects:[],sink:{calling:false,since:0},tables:TABLES.map((t,i)=>({...t,id:i+1,state:'free',party:null,dirty:0})),v:{...START,path:[],target:null,tray:[],dirty:0,action:null},stats:{served:0,tips:0,revenue:0,lost:0,orders:0,items:0}})}
@@ -179,7 +180,7 @@ visit(t,dt){
         p.since=this.time;
     }
     if(!this.tutorial&&((['order','pay'].includes(t.state)&&this.time-p.since>r.patienceGrace)||(t.state==='waiting'&&this.time>p.deadline))){
-        p.s=Math.max(0,p.s-dt*2);
+        p.s=Math.max(0,p.s-dt*r.moodDropPerSecond);
         if(!p.s&&t.state!=='pay'){if(p.round)this.giveUp(t);else this.leave(t)}
     }
 }
@@ -189,12 +190,17 @@ tick(dt){
     if(!this.tutorial&&this.time>=this.rules.shiftSeconds){this.time=this.rules.shiftSeconds;this.phase='result';this.panel=false;this.call(false);return}
     this.arrivals();
     for(let t of this.tables)this.visit(t,dt);
-    for(let station of ['bar','kitchen']){let i=this.items.find(i=>MENU[i.type].station===station&&OPEN.includes(i.state));if(i){i.state='preparing';i.left-=dt;if(i.left<=0)i.state='ready'}}
+    for(let station of ['bar','kitchen']){let i=this.items.find(i=>MENU[i.type].station===station&&OPEN.includes(i.state));if(i){i.state='preparing';i.left-=dt;if(i.left<=0){i.state='ready';this.effects.push({type:'ready',station})}}}
     if(this.v.action){this.v.action.left-=dt;if(this.v.action.left<=0){this.complete(this.v.action);this.v.action=null}}
     else {let distance=dt*100;while(this.v.path.length&&distance>0){let p=this.v.path[0],dx=p.x-this.v.x,dy=p.y-this.v.y,d=Math.hypot(dx,dy);if(d<=distance){this.v.x=p.x;this.v.y=p.y;distance-=d;this.v.path.shift()}else{this.v.x+=dx/d*distance;this.v.y+=dy/d*distance;distance=0}}if(!this.v.path.length&&this.v.target)this.arrive()}
     // The dishwasher calls for the dishes from the moment Vašek starts clearing a table until he has handed them all over.
     this.call(this.v.dirty>0||this.v.action?.type==='clean');
 }
+// How much of a party's wait for the waiter is over: 0 when they have just asked for him (to order or to pay),
+// 1 when their patience ends. The wait is the grace time and then the mood running down.
+waitShare(t){let p=t.party,r=this.rules;if(!p||!['order','pay'].includes(t.state))return 0;let waited=this.time-p.since,left=Math.max(0,r.patienceGrace-waited)+p.s/r.moodDropPerSecond;return waited+left>0?waited/(waited+left):1}
+// They wave at him only once it is plain that he has not been to them for long.
+waving(t){return this.waitShare(t)>=this.rules.waveAfterShare}
 // One state for the whole sink, so clearing several tables never starts a second call.
 call(calling){if(this.sink.calling!==calling)this.sink={calling,since:this.time}}
 result(){let r=this.rules,unfinished=this.tables.filter(t=>t.party).length,enough=this.stats.served>=r.targetTables;return {...this.stats,unfinished,target:r.targetTables,stars:(enough?1:0)+(this.stats.tips>=r.tipStar?1:0)+(enough&&!this.stats.lost?1:0)}}

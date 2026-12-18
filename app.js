@@ -9,7 +9,7 @@ const $ = s => document.querySelector(s);
 const room = $('#room'), overlay = $('#overlay'), orientationPanel = $('#orientation'), audio = createAudio();
 const draw = renderer(room);
 // Shown in the menu; keep it equal to ?v= in index.html, which makes phones load the new files.
-const VERSION = 22;
+const VERSION = 23;
 const RECORD_KEY = 'bar500-record-v1', STEP = 1 / 60;
 // Google's "G" mark for the review button.
 const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-16.9z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.9 2.4-8.7 2.4-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -42,7 +42,7 @@ function updateOrientation() {
     orientationPanel.hidden = landscape;
     if (!landscape) {
         // Only the clock stops; tray, orders, route and the open pass panel stay as they are.
-        if (game && screen === 'game') { game.paused = true; orientationPaused = true; screen = 'orientation'; }
+        if (game && screen === 'game') { game.paused = true; orientationPaused = true; screen = 'orientation'; murmur(); }
         return;
     }
     if (orientationPaused) {
@@ -64,6 +64,7 @@ function menu() {
     screen = 'menu';
     setOverlay(`<img src="assets/scene/poster.webp" alt="Pětistovka: restaurace a bar v Praze"><div class="menu"><img class="logo" src="assets/logo.webp" width="560" height="537" alt="Logo restaurace 500"><small>PĚTISTOVKA</small><h2>Mistři oboru.</h2><p>7 minut, 4 stoly a 1 pan vrchní.</p><div class="buttons"><button data-do="start">Začít šichtu</button></div><small>Rekord spropitného: ${record} Kč · verze ${VERSION}</small></div>`, 'poster');
     update();
+    murmur();
 }
 function start(tutorial = false) {
     if (!landscapeNow()) { pendingStart = tutorial; updateOrientation(); return; }
@@ -79,6 +80,7 @@ function pause() {
     screen = 'pause';
     setOverlay('<small>ČAS SE ZASTAVIL</small><h2>Krátká přestávka.</h2><p>Přijměte objednávku u stolu → klepněte na bar a vezměte hotové položky → doneste je hostům → vyberte platbu → ukliďte stůl → odneste nádobí do myčky. Když stojíte u výdeje, klepnutím na položku na podnosu ji vrátíte.</p><div class="buttons"><button data-do="resume">Pokračovat</button><button data-do="restart" class="secondary">Znovu</button><button data-do="menu" class="secondary">Do menu</button></div>');
     update();
+    murmur();
 }
 function resume() {
     game.paused = false;
@@ -91,6 +93,7 @@ function finish() {
     const r = game.result();
     if (r.tips > record) { record = r.tips; try { localStorage.setItem(RECORD_KEY, record); } catch { } }
     setOverlay(`<small>ŠICHTA UKONČENA</small><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div><p class="thanks">Líbila se Vám hra a byli jste spokojeni s návštěvou naší restaurace? Zanechte nám prosím hodnocení, a pokud jste byli spokojeni se skutečnou obsluhou, neváhejte nás potěšit spropitným, jaké si zasloužíme. Děkujeme!</p><p>Obsloužené stoly: ${r.served} (cíl ${r.target}) · Objednávky: ${r.orders} · Tržba: ${r.revenue} Kč · Spropitné: ${r.tips} Kč<br>Nedokončené stoly: ${r.lost + r.unfinished}<br><small>★ ${r.target} obsloužených stolů · ★ ${BALANCE.tipStar} Kč spropitného · ★ aspoň ${r.target} stolů a žádní hosté neodešli bez obsluhy</small></p><div class="buttons"><a class="review" href="${REVIEW_URL}" target="_blank" rel="noopener">${GOOGLE_G}Ohodnotit na Googlu</a><button data-do="start">Ještě jednu šichtu</button><button class="secondary" data-do="menu">Do menu</button></div>`, 'result');
+    murmur();
 }
 
 overlay.addEventListener('click', e => {
@@ -183,6 +186,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (screen
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('blur', pause);
 
+// The murmur of the hall is heard only while a shift is running, a little louder with every table that has guests.
+function murmur() {
+    const on = game && screen === 'game' && game.phase === 'playing' && !game.paused;
+    audio.ambience(on ? .4 + .15 * game.tables.filter(t => t.party).length : 0);
+}
 function frame(now) {
     const dt = Math.min(.25, (now - last) / 1000);
     last = now;
@@ -195,10 +203,12 @@ function frame(now) {
         if (effect.type === 'order') audio.honk();
         if (effect.type === 'pay') audio.register();
         if (effect.type === 'clear') audio.clink();
+        // The cook rings for food; drinks appear on the pass without a bell.
+        if (effect.type === 'ready' && effect.station === 'kitchen') audio.bell();
         if (effect.type === 'tip') game.headlightUntil = performance.now() + 1600;
     }
     draw(game || scene, hudBottom);
-    if (now - ui > 100) { update(); hudBottom = Math.max(0, $('.hud').getBoundingClientRect().bottom - room.getBoundingClientRect().top); ui = now; }
+    if (now - ui > 100) { update(); murmur(); hudBottom = Math.max(0, $('.hud').getBoundingClientRect().bottom - room.getBoundingClientRect().top); ui = now; }
     requestAnimationFrame(frame);
 }
 menu();

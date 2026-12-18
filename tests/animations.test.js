@@ -46,24 +46,29 @@ test('every panic cell fits its sheet', () => {
   });
 });
 
-test('guests talk among themselves, call and watch the waiter, worry while waiting and are happy once served', () => {
+test('guests talk among themselves, ask for the waiter with their eyes, wave only after a long wait, worry and are happy', () => {
   for (const state of ['choosing', 'linger', 'dirty', 'free']) assert.equal(guestMood(state), 'talk', state);
-  assert.equal(guestMood('order'), 'call', 'they want to order');
-  assert.equal(guestMood('pay'), 'call', 'they want to pay');
+  assert.equal(guestMood('order'), 'ask', 'they want to order, but they do not wave yet');
+  assert.equal(guestMood('pay'), 'ask', 'they want to pay, but they do not wave yet');
+  assert.equal(guestMood('order', false, true), 'call', 'he has not come for long: they wave');
+  assert.equal(guestMood('pay', false, true), 'call');
   assert.equal(guestMood('waiting'), 'worry', 'the order is on its way');
   assert.equal(guestMood('eating'), 'happy', 'the order has arrived');
-  for (const state of ['order', 'waiting', 'pay']) assert.equal(guestMood(state, true), 'waiter', `${state}: Vašek is at the table`);
+  for (const state of ['order', 'waiting', 'pay']) for (const waving of [false, true]) assert.equal(guestMood(state, true, waving), 'waiter', `${state}: Vašek is at the table`);
   assert.equal(guestMood('eating', true), 'happy');
   assert.equal(guestMood('choosing', true), 'talk');
+  for (const state of ['choosing', 'linger', 'waiting', 'eating']) assert.equal(guestMood(state, false, true), guestMood(state), `${state}: waving belongs to asking for the waiter only`);
 });
 
 test('every mood shows only its own frames, each for its time, in a loop', () => {
   const { talk, chat, waiter, call, worry, fret, happy, cheer, joy } = GUEST_FRAME;
-  const seen = (state, attended = false) => { const out = new Set(); for (let t = 0; t < 12; t += .05) out.add(guestFrame(state, t, attended)); return [...out].sort(); };
+  const seen = (state, attended = false, waving = false) => { const out = new Set(); for (let t = 0; t < 12; t += .05) out.add(guestFrame(state, t, attended, waving)); return [...out].sort(); };
   assert.deepEqual(seen('choosing'), [talk, chat]);
   assert.deepEqual(seen('linger'), [talk, chat]);
-  assert.deepEqual(seen('order'), [waiter, call]);
-  assert.deepEqual(seen('pay'), [waiter, call]);
+  assert.deepEqual(seen('order'), [talk, chat, waiter], 'no raised hand before the long wait');
+  assert.deepEqual(seen('pay'), [talk, chat, waiter]);
+  assert.deepEqual(seen('order', false, true), [waiter, call], 'the hand goes up once they wave');
+  assert.deepEqual(seen('pay', false, true), [waiter, call]);
   assert.deepEqual(seen('waiting'), [worry, fret], 'worried all the time they wait');
   assert.deepEqual(seen('eating'), [happy, cheer, joy], 'happy all the time they eat');
   assert.deepEqual(seen('waiting', true), [waiter], 'they look at Vašek while he serves them');
@@ -73,7 +78,9 @@ test('every mood shows only its own frames, each for its time, in a loop', () =>
   assert.equal(guestFrame('eating', 0), happy);
   assert.equal(guestFrame('eating', 1.3), cheer);
   assert.equal(guestFrame('eating', 2.3), joy);
-  assert.equal(guestFrame('order', 0), call, 'a hand goes up first');
+  assert.equal(guestFrame('order', 0, false, true), call, 'a hand goes up first');
+  assert.equal(guestFrame('order', 0), talk);
+  assert.equal(guestFrame('order', 1.5), waiter, 'a look over to the waiter');
   assert.equal(guestFrame('eating', NaN), happy);
   assert.equal(guestFrame('eating', -3), happy);
   for (const [mood, cycle] of Object.entries(GUEST_CYCLES)) for (const [name, stay] of cycle) {

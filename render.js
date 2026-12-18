@@ -4,7 +4,7 @@ import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
 import { PANE, ONLOOKERS, ONLOOKER_SCALE, peekPose } from './street.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP, queuePulse } from './animations.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP, queueBlink } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -52,16 +52,16 @@ const COOK_BITS = [[-30, 120, '#f08a2c'], [16, 150, '#f6a23a'], [36, 110, '#6fae
 const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1262, 420], [1262, 250, 1345, 398], [655, 420, 1180, 600]];
 // The painted ŘEPNÁ KAMPAŇ sign on the right wall (left, top, right, bottom; it hangs a little askew), and under it
 // the sign that tells how many guests wait at the door: level, as wide as the painted one, centred, a little below.
-// It is a warning light and not a control: no touch area reaches it (tests/queue.test.js).
+// It is a danger sign and not a control: no touch area reaches it (tests/queue.test.js).
 export const CAMPAIGN_SIGN = [1686, 86, 1787, 195];
 export const QUEUE_SIGN = { x: 1686, y: 203, w: 101, h: 58 };
-// How far its red glow reaches beyond the plate, in hall pixels.
-export const QUEUE_GLOW = 20;
+// Its frame reaches this far beyond the plate, in hall pixels.
+export const QUEUE_EDGE = 3;
 // Top of that sign (hall pixels) on a screen fitted like `fit` (fitHall) whose top `clear` CSS pixels are taken by
 // the score, the tray and the pause button. It hangs under the painted sign; only on very low phone screens, where
-// those cover the painted sign itself, it moves down just enough for its glow to stay clear of them.
+// those cover the painted sign itself, it moves down just enough to stay clear of them.
 export function queueSignTop(fit, clear = 0) {
-    return Math.max(QUEUE_SIGN.y, (clear + 4 - fit.top) / fit.scale + QUEUE_GLOW);
+    return Math.max(QUEUE_SIGN.y, (clear + 4 - fit.top) / fit.scale + QUEUE_EDGE);
 }
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 // Ready orders stand on the black panel beside the taps, at most five at a time.
@@ -154,7 +154,8 @@ export function renderer(canvas) {
 
     // A table's guests and what stands in front of them. The guests are one picture cut from the hall itself,
     // so nothing has to be layered around them; only the frame changes with how they feel: they talk with each
-    // other, look at Vašek while he is at their table, worry while the order is on its way and are happy once it is there.
+    // other, look at Vašek while he is at their table, wave at him only after a long wait, worry while the order is
+    // on its way and are happy once it is there.
     function table(t, g) {
         const place = LAYOUT[t.id - 1], party = t.party;
         const served = party?.items ? party.items.filter(i => i.state === 'delivered') : [];
@@ -162,7 +163,7 @@ export function renderer(canvas) {
             const key = guestKey(t.id, party.size), [x, y, w, h] = GUESTS[key], k = GUEST_SCALE;
             // With reduced motion the mood still shows, in its first frame.
             const elapsed = reducedMotion.matches ? 0 : Math.max(0, g.time - party.since);
-            const frame = guestFrame(t.state, elapsed, g.v.action?.id === t.id);
+            const frame = guestFrame(t.state, elapsed, g.v.action?.id === t.id, g.waving(t));
             c.drawImage(guests[key], frame % GUEST_COLUMNS * w * k, Math.floor(frame / GUEST_COLUMNS) * h * k, w * k, h * k, x, y, w, h);
         }
         if (t.state === 'pay') prop('bill', ...place.slots[1], place.scale);
@@ -171,21 +172,14 @@ export function renderer(canvas) {
     }
 
     let queueTop = QUEUE_SIGN.y;
-    // Guests waiting at the door. Nothing here looks like the cream plates that answer a touch: a dark plate with
-    // two lines of text in a soft red glow that swells and fades like an alarm lamp (still with reduced motion).
+    // Guests waiting at the door: a danger sign. Nothing here looks like the cream plates that answer a touch.
+    // It flashes hard between a full red plate with white letters and a dark one with red letters; with reduced
+    // motion it stays red.
     function queueSign(count, time) {
-        const { x, w, h } = QUEUE_SIGN, y = queueTop, glow = queuePulse(time, reducedMotion.matches);
-        c.save();
-        // Canvas shadows ignore the transform, so the blur is given in screen pixels.
-        c.shadowColor = `rgba(255,40,24,${glow})`;
-        c.shadowBlur = QUEUE_GLOW * (.5 + .5 * glow) * c.getTransform().a;
-        c.fillStyle = '#7a120c';
-        // one shadow is too faint on the dark wall: three lie over each other
-        for (let pass = 0; pass < 3; pass++) c.fillRect(x, y, w, h);
-        c.restore();
-        rect(x - 2, y - 2, w + 4, h + 4, '#17110d');
-        rect(x - 1, y - 1, w + 2, h + 2, `rgb(${Math.round(150 + 90 * glow)},${Math.round(30 + 22 * glow)},${Math.round(22 + 14 * glow)})`);
-        rect(x, y, w, h, '#22100d');
+        const { x, w, h } = QUEUE_SIGN, y = queueTop, lit = queueBlink(time, reducedMotion.matches), e = QUEUE_EDGE;
+        rect(x - e, y - e, w + 2 * e, h + 2 * e, '#17110d');
+        rect(x - e + 1, y - e + 1, w + 2 * e - 2, h + 2 * e - 2, lit ? '#fff1e6' : '#e02418');
+        rect(x, y, w, h, lit ? '#e02418' : '#2a0906');
         const lines = ['ČEKAJÍ U', 'VCHODU: ' + count];
         c.textAlign = 'center';
         c.textBaseline = 'middle';
@@ -193,7 +187,7 @@ export function renderer(canvas) {
         c.font = `700 20px ${CAPTION_FONT}`;
         const size = Math.min(22, 20 * (w - 12) / Math.max(...lines.map(line => c.measureText(line).width)));
         c.font = `700 ${size}px ${CAPTION_FONT}`;
-        c.fillStyle = '#ffe2d2';
+        c.fillStyle = lit ? '#ffffff' : '#ff5b49';
         lines.forEach((line, n) => c.fillText(line, x + w / 2, y + h / 2 + (n - .5) * (size + 3) + 1));
     }
 

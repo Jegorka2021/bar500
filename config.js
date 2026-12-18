@@ -42,7 +42,9 @@ export const BALANCE = {
     choosingSeconds: 5,
     eatSeconds: 15,             // a round with food
     drinkSeconds: 8,            // a round of drinks only
-    patienceGrace: 10,          // guests wait this long for the waiter before their mood drops
+    patienceGrace: 10,          // guests wait this long for the waiter before their mood drops…
+    moodDropPerSecond: 2,       // …and then it drops this fast, from 100 down to nothing
+    waveAfterShare: .5,         // they start waving at him once this share of that whole wait is over
 
     // Bar.
     panicDelayMs: 10000,        // the barman stays calm this long after an order is taken

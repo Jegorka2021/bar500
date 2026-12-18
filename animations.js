@@ -66,15 +66,16 @@ export function panicSheetRect(cell) {
 }
 
 // Frames of a guests sheet (guests.js), in reading order — three in a row. The guests never look at the player:
-// talk, chat — they talk with each other; waiter — they look at Vašek at their table; call — they look out for him
-// and one of them raises a hand; worry, fret — the order is long in coming and they are worried;
-// happy, cheer, joy — it has arrived.
+// talk, chat — they talk with each other; waiter — they look at Vašek; call — they look out for him and one of
+// them raises a hand; worry, fret — the order is long in coming and they are worried; happy, cheer, joy — it has arrived.
 export const GUEST_FRAME = { talk: 0, chat: 1, waiter: 2, call: 3, worry: 4, fret: 5, happy: 6, cheer: 7, joy: 8 };
 
 // What a table's guests are up to. attended: Vašek is at their table taking the order, serving or cashing up.
-export function guestMood(tableState, attended = false) {
+// waving: they have waited for him so long that they wave (engine.js: waving). Until then they only ask with
+// their eyes: they go on talking and look over to him now and then.
+export function guestMood(tableState, attended = false, waving = false) {
     if (attended && (tableState === 'order' || tableState === 'waiting' || tableState === 'pay')) return 'waiter';
-    if (tableState === 'order' || tableState === 'pay') return 'call';
+    if (tableState === 'order' || tableState === 'pay') return waving ? 'call' : 'ask';
     if (tableState === 'waiting') return 'worry';
     if (tableState === 'eating') return 'happy';
     return 'talk';
@@ -84,14 +85,15 @@ export function guestMood(tableState, attended = false) {
 export const GUEST_CYCLES = {
     talk: [['talk', 1.3], ['chat', 1]],
     waiter: [['waiter', 1]],
+    ask: [['talk', 1.3], ['waiter', 1.1], ['chat', 1]],
     call: [['call', 1], ['waiter', .7]],
     worry: [['worry', 1.5], ['fret', 1.3]],
     happy: [['happy', 1.2], ['cheer', 1], ['joy', 1]]
 };
 
 // Which frame a table's guests show after elapsedSeconds of their present state.
-export function guestFrame(tableState, elapsedSeconds, attended = false) {
-    const cycle = GUEST_CYCLES[guestMood(tableState, attended)], length = cycle.reduce((sum, [, stay]) => sum + stay, 0);
+export function guestFrame(tableState, elapsedSeconds, attended = false, waving = false) {
+    const cycle = GUEST_CYCLES[guestMood(tableState, attended, waving)], length = cycle.reduce((sum, [, stay]) => sum + stay, 0);
     let left = (Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0) % length;
     for (const [name, stay] of cycle) {
         if (left < stay) return GUEST_FRAME[name];
@@ -100,15 +102,15 @@ export function guestFrame(tableState, elapsedSeconds, attended = false) {
     return GUEST_FRAME[cycle[0][0]];
 }
 
-// The sign for guests waiting at the door glows red like a warning lamp: it swells and fades once every `period`
-// seconds, smoothly and never down to dark (no blinking). Without motion it stays lit at `still`.
-export const QUEUE_PULSE = { period: 1.5, low: .45, still: .8 };
+// The sign for guests waiting at the door is a danger sign: it flashes red, hard on and hard off, once every
+// `period` seconds — plain to see, and far below the three flashes a second that are unsafe to look at.
+export const QUEUE_BLINK = { period: .8 };
 
-// Brightness of that glow, from QUEUE_PULSE.low to 1.
-export function queuePulse(seconds, still = false) {
-    if (still || !Number.isFinite(seconds)) return QUEUE_PULSE.still;
-    const { period, low } = QUEUE_PULSE;
-    return low + (1 - low) * (.5 - .5 * Math.cos(2 * Math.PI * seconds / period));
+// Whether that sign is lit at this moment. Without motion it simply stays lit.
+export function queueBlink(seconds, still = false) {
+    if (still || !Number.isFinite(seconds)) return true;
+    const { period } = QUEUE_BLINK;
+    return ((seconds % period) + period) % period < period / 2;
 }
 
 // The cook in the kitchen window chops with a big knife (render.js draws him; assets/scene/cook.webp).

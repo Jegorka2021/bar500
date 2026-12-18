@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUEUE_SIGN, QUEUE_GLOW, CAMPAIGN_SIGN, queueSignTop, hitTable, hitStation } from '../render.js';
-import { queuePulse, QUEUE_PULSE } from '../animations.js';
+import { QUEUE_SIGN, QUEUE_EDGE, CAMPAIGN_SIGN, queueSignTop, hitTable, hitStation } from '../render.js';
+import { queueBlink, QUEUE_BLINK } from '../animations.js';
 import { fitHall, HALL } from '../viewport.js';
 
-const GLOW = QUEUE_GLOW;
+// The dark frame around the plate, and a finger's width beside it: nothing there may answer a touch either.
+const EDGE = QUEUE_EDGE, NEAR = 20;
 // Landscape phones, with and without the browser's own bars.
 const PHONES = [[568, 320], [640, 360], [667, 375], [740, 360], [760, 360], [780, 340], [808, 277], [844, 340], [844, 390], [896, 414], [915, 300], [915, 412], [932, 430]];
 // The score, the tray and the pause button float over the top of the hall: 46 CSS pixels under a margin of 4,
@@ -22,26 +23,26 @@ test('the sign for guests at the door hangs under the ŘEPNÁ KAMPAŇ sign: leve
     assert.ok(top < y && x >= 0 && y >= 0 && x + w <= HALL.width && y + h <= HALL.height, 'inside the hall');
 });
 
-test('the sign is not a control: no table, label or station answers a touch on it or on its glow, wherever it hangs', () => {
+test('the sign is not a control: no table, label or station answers a touch on it or right beside it, wherever it hangs', () => {
     const { x, w, h } = QUEUE_SIGN;
     const states = [{ state: 'free', party: null }, { state: 'order', party: { id: 1 } }, { state: 'pay', party: { id: 1 } }, { state: 'dirty', party: null }];
     for (const mode of states) {
         const tables = [1, 2, 3, 4].map(id => ({ id, ...mode }));
-        for (let py = QUEUE_SIGN.y - GLOW; py <= LOWEST + h + GLOW; py += 2) for (let px = x - GLOW; px <= Math.min(HALL.width, x + w + GLOW); px += 2) {
+        for (let py = QUEUE_SIGN.y - NEAR; py <= LOWEST + h + NEAR; py += 2) for (let px = x - NEAR; px <= Math.min(HALL.width, x + w + NEAR); px += 2) {
             assert.equal(tables.some(t => hitTable(t, px, py)), false, `a table answers at (${px}, ${py}), tables ${mode.state}`);
             assert.equal(hitStation(px, py), null, `a station answers at (${px}, ${py})`);
         }
     }
 });
 
-test('on every phone the sign and its glow are whole on the screen and clear of the score, the tray and the pause button', () => {
+test('on every phone the sign with its frame is whole on the screen and clear of the score, the tray and the pause button', () => {
     const { x, w, h } = QUEUE_SIGN;
     let moved = 0;
     for (const [width, height] of PHONES) for (const hud of HUD_BOTTOMS) {
         const fit = fitHall(width, height), { scale, left, top } = fit, y = queueSignTop(fit, hud), name = `${width}×${height}, bar ${hud}`;
-        assert.ok(top + (y - GLOW) * scale >= hud + 3.99, `${name}: the glow starts below the top bar`);
-        assert.ok(top + (y + h + GLOW) * scale <= height, `${name}: above the bottom edge`);
-        assert.ok(left + (x - GLOW) * scale >= 0 && left + (x + w) * scale <= width, `${name}: between the side edges`);
+        assert.ok(top + (y - EDGE) * scale >= hud + 3.99, `${name}: the frame starts below the top bar`);
+        assert.ok(top + (y + h + EDGE) * scale <= height, `${name}: above the bottom edge`);
+        assert.ok(left + (x - EDGE) * scale >= 0 && left + (x + w + EDGE) * scale <= width, `${name}: between the side edges`);
         assert.ok(y >= QUEUE_SIGN.y && y <= LOWEST, `${name}: under the painted sign, never down among the tables (${Math.round(y)})`);
         if (y > QUEUE_SIGN.y) moved++;
     }
@@ -51,24 +52,27 @@ test('on every phone the sign and its glow are whole on the screen and clear of 
     assert.equal(queueSignTop(fitHall(844, 390)), QUEUE_SIGN.y);
 });
 
-test('the red glow swells and fades once in a second and a half, smoothly, and never goes out', () => {
-    const { period, low, still } = QUEUE_PULSE;
-    assert.equal(period, 1.5);
-    assert.ok(low >= .3, 'the faintest glow is still plain to see');
-    let min = Infinity, max = -Infinity, step = 0, last = queuePulse(0);
-    for (let t = 0; t <= period * 4; t += 1 / 60) {
-        const v = queuePulse(t);
-        min = Math.min(min, v); max = Math.max(max, v); step = Math.max(step, Math.abs(v - last)); last = v;
-        assert.ok(Math.abs(v - queuePulse(t + period)) < 1e-9, 'the same again one period later');
+test('the sign flashes like a danger light: hard on and off, half of the time lit, under three flashes a second', () => {
+    const { period } = QUEUE_BLINK;
+    assert.ok(1 / period < 3, 'fewer than three flashes a second');
+    assert.ok(period <= 1, 'fast enough to alarm');
+    let lit = 0, switches = 0, last = queueBlink(0), frames = 0;
+    for (let t = 0; t < period * 10 - 1e-9; t += 1 / 240) {
+        const now = queueBlink(t);
+        assert.equal(typeof now, 'boolean', 'lit or dark, nothing in between');
+        if (now !== last) switches++;
+        if (now) lit++;
+        last = now; frames++;
+        assert.equal(queueBlink(t + period), now, 'the same again one period later');
     }
-    assert.ok(Math.abs(min - low) < .01 && Math.abs(max - 1) < .01, `from ${low} to 1, got ${min}…${max}`);
-    assert.ok(step < .03, `no jump from one frame to the next (${step})`);
-    assert.ok(Math.abs(queuePulse(period / 2) - 1) < 1e-9, 'brightest in the middle of a pulse');
+    assert.equal(switches, 19, 'ten flashes in ten periods');
+    assert.ok(Math.abs(lit / frames - .5) < .02, 'lit half of the time');
+    assert.equal(queueBlink(0), true, 'it starts lit');
+    assert.equal(queueBlink(period * .75), false);
+    assert.equal(queueBlink(-period * .25), false, 'time before zero is no exception');
 });
 
-test('with reduced motion the glow stays lit and does not move', () => {
-    const { still, low } = QUEUE_PULSE;
-    assert.ok(still > low && still <= 1);
-    for (const t of [0, .3, .75, 1.2, 9]) assert.equal(queuePulse(t, true), still);
-    assert.equal(queuePulse(NaN), still);
+test('with reduced motion the sign stays lit and does not flash', () => {
+    for (const t of [0, .3, .5, .75, 1.2, 9]) assert.equal(queueBlink(t, true), true);
+    assert.equal(queueBlink(NaN), true);
 });
