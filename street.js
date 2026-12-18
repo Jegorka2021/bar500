@@ -4,10 +4,12 @@
 export const PANE = [[1426, 219], [1641, 185], [1641, 420.5], [1426, 392.5]];
 
 // Two brothers on the street: they take turns, one per visit (when — animations.js).
-// picture: a sheet of ONLOOKER_POSES poses, ONLOOKER_COLUMNS in a row, at ONLOOKER_SCALE picture pixels per hall
-// pixel. From the first pose to the last he turns his head from the far end of the hall to the tables under
-// the window; his eyes are on the hall in every pose, never on the player.
-export const ONLOOKER_SCALE = 1.5;
+// picture: a sheet of ONLOOKER_POSES poses, ONLOOKER_COLUMNS in a row; one pose is ONLOOKER_CELL picture pixels,
+// ONLOOKER_SCALE of them to a hall pixel — raise it to make the brothers smaller. From the first pose to the
+// last he turns his head from the far end of the hall to the tables under the window; his eyes are on the hall
+// in every pose, never on the player. Both wear a white shirt.
+export const ONLOOKER_CELL = [186, 282];
+export const ONLOOKER_SCALE = 1.76;
 export const ONLOOKER_COLUMNS = 5;
 export const ONLOOKER_POSES = 25;
 export const ONLOOKERS = [
@@ -16,8 +18,17 @@ export const ONLOOKERS = [
 ];
 
 // Where a pose lies while he looks in, [x, y, width, height]: he stands behind the right post of the window,
-// seen from the waist up. The post cuts him on the right and the sill below — the poses end there.
-export const ONLOOKER_BOX = [1517, 234, 124, 188];
+// seen from the waist up. The post cuts him on the right and the sill below — the poses end there: the right
+// edge of a pose is the edge of the glass, and all but its last ONLOOKER_FOOT picture pixels are above the
+// bottom right corner of the pane. Held at that corner, he stays cut by both whatever his size.
+const [, , bottomRight, bottomLeft] = PANE;
+export const ONLOOKER_FOOT = 2.25;
+export const ONLOOKER_BOX = [
+    bottomRight[0] - ONLOOKER_CELL[0] / ONLOOKER_SCALE,
+    bottomRight[1] - (ONLOOKER_CELL[1] - ONLOOKER_FOOT) / ONLOOKER_SCALE,
+    ONLOOKER_CELL[0] / ONLOOKER_SCALE,
+    ONLOOKER_CELL[1] / ONLOOKER_SCALE
+];
 // The pose shown when nothing should move (prefers-reduced-motion): his head is turned to the hall.
 export const ONLOOKER_STILL = 12;
 
@@ -27,7 +38,6 @@ export const SILL_FRONT = [[1500, 307], [1541, 321], [1520, 373], [1520, 390], [
 
 // He comes from behind the right post and goes back there, along the sill, so its edge keeps cutting him
 // at the waist: this far, and he is out of sight.
-const [, , bottomRight, bottomLeft] = PANE;
 const SILL = (bottomRight[1] - bottomLeft[1]) / (bottomRight[0] - bottomLeft[0]);
 export const LEAN = { slide: [ONLOOKER_BOX[2], ONLOOKER_BOX[2] * SILL] };
 

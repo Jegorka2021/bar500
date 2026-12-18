@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PANE, ONLOOKERS, ONLOOKER_SCALE, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, LEAN, leanPose } from '../street.js';
+import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_SCALE, ONLOOKER_FOOT, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, LEAN, leanPose } from '../street.js';
 import { ONLOOKER, onlookerPresence, onlookerVisit, onlookerPose } from '../animations.js';
 import { BALANCE } from '../config.js';
 import { HALL } from '../viewport.js';
@@ -97,19 +97,23 @@ test('the pane lies inside the hall', () => {
 
 test('they stand behind the right post of the window, seen from the waist up', () => {
   const [x, y, w, h] = ONLOOKER_BOX, right = topRight[0], sill = bx => along(bottomLeft, bottomRight, bx);
-  assert.equal(x + w, right, 'the post cuts him on the right: the poses end at the edge of the glass');
+  assert.ok(Math.abs(x + w - right) < 1e-6, 'the post cuts him on the right: the poses end at the edge of the glass');
   assert.ok(y + h >= sill(right) && y + h - sill(right) < 4, 'and the sill cuts him below');
+  assert.ok(Math.abs(y + h - ONLOOKER_FOOT / ONLOOKER_SCALE - sill(right)) < 1e-6, 'held at the bottom right corner of the pane, whatever his size');
   assert.ok(inPane([x + 1, y + 1]) && inPane([x + w - 1, y + 1]), 'his head is behind the glass');
-  // Waist up, not a head in the corner: he takes most of the height of the glass and about half of its width.
-  assert.ok(h >= .7 * (bottomRight[1] - topRight[1]), `${h} px tall`);
-  assert.ok(w >= .45 * (right - topLeft[0]) && w <= .65 * (right - topLeft[0]), `${w} px wide`);
+  // Waist up, not a head in the corner — but a little smaller than the owner's video had him:
+  // he takes about two thirds of the height of the glass and half of its width.
+  const tall = h / (bottomRight[1] - topRight[1]), wide = w / (right - topLeft[0]);
+  assert.ok(tall >= .6 && tall <= .72, `${h.toFixed(1)} px tall`);
+  assert.ok(wide >= .42 && wide <= .55, `${w.toFixed(1)} px wide`);
+  assert.ok(ONLOOKER_SCALE > 1.5, 'smaller than one and a half picture pixels to a hall pixel made him');
   assert.deepEqual(leanPose(0), [x, y]);
 });
 
 test('he comes and goes along the sill and is out of sight behind the post otherwise', () => {
   const [x, y, w] = ONLOOKER_BOX, [dx, dy] = LEAN.slide, slope = (bottomRight[1] - bottomLeft[1]) / (bottomRight[0] - bottomLeft[0]);
   assert.ok(dx > 0 && Math.abs(dy / dx - slope) < 1e-9, 'the sill keeps cutting him at the waist all the way');
-  assert.ok(leanPose(1)[0] >= topRight[0], 'away: nothing of him is left in the window');
+  assert.ok(leanPose(1)[0] >= topRight[0] - 1e-6, 'away: nothing of him is left in the window');
   assert.deepEqual(leanPose(1), [x + dx, y + dy]);
   let before = x;
   for (let away = 0; away <= 1; away += .05) {
@@ -133,13 +137,14 @@ test('the scale on the sill stays in front of them', () => {
 });
 
 test('every onlooker picture is a sheet of poses at ONLOOKER_SCALE picture pixels per hall pixel', () => {
-  const [, , w, h] = ONLOOKER_BOX, rows = Math.ceil(ONLOOKER_POSES / ONLOOKER_COLUMNS);
+  const [, , w, h] = ONLOOKER_BOX, [cw, ch] = ONLOOKER_CELL, rows = Math.ceil(ONLOOKER_POSES / ONLOOKER_COLUMNS);
   assert.equal(ONLOOKER_POSES, 25);
+  assert.ok(Math.abs(w * ONLOOKER_SCALE - cw) < 1e-6 && Math.abs(h * ONLOOKER_SCALE - ch) < 1e-6, 'a pose is drawn whole');
   assert.ok(Number.isInteger(ONLOOKER_STILL) && ONLOOKER_STILL >= 0 && ONLOOKER_STILL < ONLOOKER_POSES);
   for (const { picture } of ONLOOKERS) {
     const file = readFileSync(new URL('../' + picture, import.meta.url));
     assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', 'a WebP picture with transparency');
     assert.ok(file[20] & 0x10, 'it has an alpha channel');
-    assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [w * ONLOOKER_SCALE * ONLOOKER_COLUMNS, h * ONLOOKER_SCALE * rows]);
+    assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [cw * ONLOOKER_COLUMNS, ch * rows]);
   }
 });

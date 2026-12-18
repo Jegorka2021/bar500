@@ -3,7 +3,7 @@ import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
-import { PANE, ONLOOKERS, ONLOOKER_SCALE, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, leanPose } from './street.js';
+import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, leanPose } from './street.js';
 import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerPose, cookChop, COOK_CHOP, queueBlink } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
@@ -285,7 +285,7 @@ export function renderer(canvas) {
         if (!presence) return;
         const still = reducedMotion.matches, n = (onlookerVisit(g.time) - 1) % ONLOOKERS.length;
         const pose = still ? ONLOOKER_STILL : onlookerPose(g.time, ONLOOKER_POSES);
-        const [x, y] = leanPose(still ? 0 : (1 - presence) ** 3), [, , w, h] = ONLOOKER_BOX, s = ONLOOKER_SCALE;
+        const [x, y] = leanPose(still ? 0 : (1 - presence) ** 3), [, , w, h] = ONLOOKER_BOX, [cw, ch] = ONLOOKER_CELL;
         const within = (outline, draw) => {
             c.save();
             c.beginPath();
@@ -295,7 +295,7 @@ export function renderer(canvas) {
             draw();
             c.restore();
         };
-        within(PANE, () => c.drawImage(street[n], pose % ONLOOKER_COLUMNS * w * s, Math.floor(pose / ONLOOKER_COLUMNS) * h * s, w * s, h * s, x, y, w, h));
+        within(PANE, () => c.drawImage(street[n], pose % ONLOOKER_COLUMNS * cw, Math.floor(pose / ONLOOKER_COLUMNS) * ch, cw, ch, x, y, w, h));
         within(SILL_FRONT, () => c.drawImage(art.hall, -PICTURE.x, -PICTURE.y));
     }
 
