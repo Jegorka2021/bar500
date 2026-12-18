@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gaitFrame, romanPanicCell, guestPose, guestFrame, GUEST_FRAME, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL } from '../animations.js';
-import { GUESTS, guestKey } from '../guests.js';
+import { GUESTS, GUEST_SCALE, guestKey } from '../guests.js';
 import { TABLES } from '../engine.js';
 import { BALANCE } from '../config.js';
 import { HALL } from '../viewport.js';
@@ -69,6 +70,14 @@ test('every table has a picture of guests for every party size it can seat', () 
   });
   assert.equal(guestKey(1, 1), '1-2');
   assert.equal(guestKey(4, 9), '4-3');
+});
+
+test('every guests strip holds its three frames at GUEST_SCALE picture pixels per hall pixel', () => {
+  for (const [key, [, , w, h]] of Object.entries(GUESTS)) {
+    const file = readFileSync(new URL(`../assets/guests/t${key}.webp`, import.meta.url));
+    assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', `${key}: a WebP picture with transparency`);
+    assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [w * GUEST_SCALE * Object.keys(GUEST_FRAME).length, h * GUEST_SCALE], `${key}: strip size`);
+  }
 });
 
 test('guests talk while waiting and loop conversation, toast, sip, lower, and gesture while eating', () => {

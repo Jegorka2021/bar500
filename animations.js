@@ -94,17 +94,33 @@ export function guestFrame(tableState, elapsedSeconds, hasBeer = false) {
     return seconds % 2 >= 1.3 ? GUEST_FRAME.gesture : GUEST_FRAME.rest;
 }
 
-// The onlooker at the window (street.js). Every `every` seconds of the shift his head is up over the sill for
-// `stay` seconds; coming up takes `step` seconds before that, ducking back the same after it.
-export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45 };
+// The onlookers at the window (street.js). Every `every` seconds of the shift one of them looks in for `stay`
+// seconds; leaning in takes `step` seconds before that, slipping away the same after it.
+// While he looks, his eyes go to one side for `glance` seconds, then to the other, and so on.
+export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45, glance: .7 };
 
-// How far his head is up: 0 while he is out of sight, 1 while he looks into the hall.
-// The first visit comes `every` seconds into the shift, not at its start.
+// Which visit is on: 1 for the first, 2 for the second…, 0 before the first one.
+// The onlookers take turns by this number. The first visit comes `every` seconds into the shift.
+export function onlookerVisit(shiftSeconds) {
+    const time = Number.isFinite(shiftSeconds) ? shiftSeconds : 0;
+    return Math.max(0, Math.floor((time + ONLOOKER.step) / ONLOOKER.every));
+}
+
+// How far he has leaned in: 0 while he is out of sight, 1 while he looks into the hall.
 export function onlookerPresence(shiftSeconds) {
-    const { every, stay, step } = ONLOOKER, time = Number.isFinite(shiftSeconds) ? shiftSeconds : 0;
-    const visit = Math.floor((time + step) / every);
+    const { every, stay, step } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
     if (visit < 1) return 0;
-    // Seconds since his head was all the way up; negative while it is still coming up.
-    const looking = time - visit * every;
+    // Seconds since he was all the way in; negative while he is still leaning in.
+    const looking = shiftSeconds - visit * every;
     return Math.max(0, Math.min(1, (looking + step) / step, (stay + step - looking) / step));
+}
+
+// Where his eyes are: -1 to the left, 1 to the right, 0 straight ahead.
+// He looks ahead as he arrives and just before he goes, and from side to side in between.
+export function onlookerLook(shiftSeconds) {
+    const { every, stay, glance } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
+    if (visit < 1) return 0;
+    const looking = shiftSeconds - visit * every;
+    if (looking < glance / 2 || looking > stay - glance / 2) return 0;
+    return Math.floor((looking - glance / 2) / glance) % 2 ? 1 : -1;
 }

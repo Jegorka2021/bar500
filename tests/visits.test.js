@@ -4,6 +4,7 @@ import { Game, MENU } from '../engine.js';
 import { BALANCE } from '../config.js';
 import { seeded, botStep, playShift } from './helpers/bot.js';
 
+const SHIFT = BALANCE.shiftSeconds;
 const run = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.tick(1 / 60); };
 // One party only: after the first arrival nobody else comes.
 const single = (seed, balance = {}) => new Game(false, { random: seeded(seed), balance: { arrivalIntervalMin: 9999, arrivalIntervalMax: 9999, lastCallSeconds: 0, ...balance } });
@@ -99,13 +100,13 @@ test('guests who give up on a repeat order pay for what they had instead of walk
 
 test('new guests still arrive in the last minute, and stop only when no round could be finished', () => {
     const late = new Game(false, { random: seeded(2) });
-    late.time = 445;
+    late.time = SHIFT - 55;
     late.tick(1 / 60);
     assert.equal(late.closed, false);
     assert.ok(late.tables.some(t => t.state === 'choosing'), 'a party is seated 55 seconds before closing');
 
     const tooLate = new Game(false, { random: seeded(2) });
-    tooLate.time = 480;
+    tooLate.time = SHIFT - 20;
     tooLate.tick(1 / 60);
     assert.equal(tooLate.closed, true);
     assert.ok(tooLate.tables.every(t => t.state === 'free') && !tooLate.queue.length);
@@ -119,18 +120,18 @@ test('late orders shrink to what can still be finished, and none is offered with
     const early = new Set();
     for (let n = 0; n < 60; n++) for (const k of game.compose(party)) early.add(k);
     assert.ok(early.has('burger'));
-    game.time = 500 - 40;
+    game.time = SHIFT - 40;
     for (let n = 0; n < 60; n++) assert.deepEqual(game.compose(party), ['beer', 'beer', 'beer'], 'only the quickest round is left');
-    game.time = 500 - 34;
+    game.time = SHIFT - 34;
     assert.deepEqual(game.compose({ size: 2, round: 1, ate: true }), ['beer'], 'one quick drink still fits');
-    game.time = 500 - 15;
+    game.time = SHIFT - 15;
     assert.equal(game.compose({ size: 2, round: 1, ate: true }), null);
     assert.equal(game.compose(party), null);
 });
 
 test('a busy bar postpones late orders', () => {
     const game = new Game(false, { random: seeded(4) });
-    game.time = 500 - 60;
+    game.time = SHIFT - 60;
     const calm = game.estimate(['beer', 'beer']);
     game.items.push({ id: 1, type: 'coffee', state: 'queued', left: 7, accepted: 0 }, { id: 2, type: 'coffee', state: 'queued', left: 7, accepted: 0 });
     assert.equal(game.estimate(['beer', 'beer']), calm + 14);
@@ -143,12 +144,12 @@ test('eight tables are within reach of a careful but unhurried waiter, to the ve
         let lastSeated = 0, idleAtEnd = 0;
         const result = playShift(game, (g, did) => {
             for (const t of g.tables) if (t.state === 'choosing') lastSeated = Math.max(lastSeated, t.party.since);
-            if (did === 'idle' && g.time > 440) idleAtEnd += 1 / 60;
+            if (did === 'idle' && g.time > SHIFT - 60) idleAtEnd += 1 / 60;
         }, { think: 3 });
         assert.ok(result.served >= 8, `seed ${seed}: served ${result.served}`);
         assert.equal(result.target, 8);
         assert.ok(result.orders > result.served, 'repeat orders are counted apart from tables');
-        assert.ok(lastSeated > 400, `seed ${seed}: last party seated at ${lastSeated.toFixed(0)} s`);
+        assert.ok(lastSeated > SHIFT - 100, `seed ${seed}: last party seated at ${lastSeated.toFixed(0)} s`);
         assert.ok(idleAtEnd < 25, `seed ${seed}: idle for ${idleAtEnd.toFixed(0)} s of the last minute`);
         assert.ok(result.stars >= 1);
     }

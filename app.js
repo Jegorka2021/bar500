@@ -9,7 +9,7 @@ const $ = s => document.querySelector(s);
 const room = $('#room'), overlay = $('#overlay'), orientationPanel = $('#orientation'), audio = createAudio();
 const draw = renderer(room);
 // Shown in the menu; keep it equal to ?v= in index.html, which makes phones load the new files.
-const VERSION = 17;
+const VERSION = 18;
 const RECORD_KEY = 'bar500-record-v1', STEP = 1 / 60;
 // Google's "G" mark for the review button.
 const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-16.9z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.9 2.4-8.7 2.4-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -102,7 +102,9 @@ overlay.addEventListener('click', e => {
         if (action === 'restart') start(game.tutorial); else menu();
     }
 });
-document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// Every touch, not only the first: a phone stops the sound after a call or a locked screen,
+// and only a touch may start it again. pointerup and touchend are the events phones accept for that.
+for (const type of ['pointerup', 'touchend', 'keydown']) document.addEventListener(type, () => audio.unlock(), { passive: true });
 
 $('#pause').onclick = pause;
 room.addEventListener('pointerdown', e => {
@@ -161,7 +163,7 @@ function passMarkup(g, ready) {
 function tutorialHint(g) {
     if (g.tutorialDone) {
         screen = 'tutorialDone';
-        setOverlay('<small>VÝUKA DOKONČENA</small><h2>Tým je připraven.</h2><p>Zvládli jste celý cyklus obsluhy. Teď zkuste celou směnu: 500 sekund a hosté až do zavíračky.</p><div class="buttons"><button data-do="start">Začít ostrou směnu</button><button class="secondary" data-do="menu">Do menu</button></div>');
+        setOverlay(`<small>VÝUKA DOKONČENA</small><h2>Tým je připraven.</h2><p>Zvládli jste celý cyklus obsluhy. Teď zkuste celou směnu: ${BALANCE.shiftSeconds} sekund a hosté až do zavíračky.</p><div class="buttons"><button data-do="start">Začít ostrou směnu</button><button class="secondary" data-do="menu">Do menu</button></div>`);
         game.phase = 'done';
         return '';
     }
@@ -187,9 +189,11 @@ function frame(now) {
         while (acc >= STEP) { game.tick(STEP); acc -= STEP; }
         if (game.phase === 'result') finish();
     }
-    if (game) for (const effect of game.effects.splice(0)) if (effect.type === 'tip') {
-        audio.honk();
-        game.headlightUntil = performance.now() + 1600;
+    if (game) for (const effect of game.effects.splice(0)) {
+        if (effect.type === 'order') audio.honk();
+        if (effect.type === 'pay') audio.register();
+        if (effect.type === 'clear') audio.clink();
+        if (effect.type === 'tip') game.headlightUntil = performance.now() + 1600;
     }
     draw(game || scene);
     if (now - ui > 100) { update(); ui = now; }

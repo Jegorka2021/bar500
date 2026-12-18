@@ -19,6 +19,8 @@ export function pathfind(a,b){const key=(x,y)=>x+','+y,s={x:Math.round(a.x/8)*8,
 //   item   – one dish or drink of one order: queued → preparing → ready → tray → delivered (or cancelled).
 // Nothing here uses real timers: every delay is a comparison with this.time inside tick(),
 // so a paused, finished or restarted shift cannot fire anything late.
+// this.effects lists what just happened for the page to answer with a sound or a light:
+// 'order' an order was taken, 'pay' a table paid, 'tip' it left a tip, 'clear' dishes were taken off a table.
 export class Game{
 // options.random replaces Math.random (tests), options.balance overrides single BALANCE values.
 constructor(tutorial=false,{random=Math.random,balance={}}={}){Object.assign(this,{tutorial,random,rules:{...BALANCE,...balance},time:0,phase:'playing',paused:false,nextArrival:0,closed:false,serial:0,queue:[],items:[],panel:false,message:'Klepněte na stůl a přijměte objednávku.',effects:[],sink:{calling:false,since:0},tables:TABLES.map((t,i)=>({...t,id:i+1,state:'free',party:null,dirty:0})),v:{...START,path:[],target:null,tray:[],dirty:0,action:null},stats:{served:0,tips:0,revenue:0,lost:0,orders:0,items:0}})}
@@ -34,6 +36,7 @@ complete(a){
         p.deadline=this.time+this.items.filter(i=>OPEN.includes(i.state)).reduce((s,i)=>s+i.left,0)+40;
         // Every item remembers when its order was taken: the barman's patience is counted per order.
         p.items=p.types.map(type=>{let i={id:++this.serial,type,party:p.id,table:t.id,left:MENU[type].time,state:'queued',accepted:this.time};this.items.push(i);return i});
+        this.effects.push({type:'order'});
         this.message='Bar připravuje nápoje i jídlo.';
     }
     if(a.type==='deliver'&&t.state==='waiting'){
@@ -52,6 +55,7 @@ complete(a){
         this.stats.revenue+=p.bill;
         let gratuity=Math.round(p.bill*.15*p.s/100);
         this.stats.tips+=gratuity;
+        this.effects.push({type:'pay'});
         if(gratuity>0)this.effects.push({type:'tip'});
         // One visit is one served table, however many rounds it ordered.
         this.stats.served++;
@@ -62,6 +66,7 @@ complete(a){
         if(this.v.tray.length){this.message='Nejprve rozneste jídlo a nápoje.';return}
         let n=Math.min(this.rules.trayCapacity-this.v.dirty,t.dirty);
         this.v.dirty+=n;t.dirty-=n;
+        if(n)this.effects.push({type:'clear'});
         if(!t.dirty)t.state='free';
         this.message='Odneste špinavé nádobí do myčky.';
     }

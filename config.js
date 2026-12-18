@@ -4,7 +4,7 @@ export const REVIEW_URL = 'https://search.google.com/local/reviews?placeid=ChIJ4
 // Balance of one shift. Change the numbers here; the rules in engine.js read them and need no edits.
 // Times are in seconds unless the name says otherwise.
 export const BALANCE = {
-    shiftSeconds: 500,
+    shiftSeconds: 450,
     // Goals shown on the result screen.
     targetTables: 8,            // served parties needed for the first star
     tipStar: 100,               // Kč of tips needed for the second star
@@ -49,7 +49,7 @@ export const BALANCE = {
     trayCapacity: 3,
     counterSlots: 5,
 
-    // The onlooker at the window. He changes nothing in the shift.
-    onlookerEvery: 30,          // his head comes up over the sill this often…
+    // The onlookers at the window. They change nothing in the shift.
+    onlookerEvery: 30,          // one of them leans in from the corner of the window this often…
     onlookerStay: 5             // …and looks into the hall for this long
 };
