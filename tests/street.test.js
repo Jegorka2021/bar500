@@ -18,18 +18,18 @@ function place({ neck: [nx, ny] }, [fx, fy], pose) {
 // What stands on the sill in the hall picture: the scale ends here.
 const SCALE_RIGHT = 1548;
 
-test('an onlooker looks into the hall for five seconds every thirty seconds', () => {
+test('an onlooker looks into the hall for two seconds every thirty seconds', () => {
   const { every, stay, step } = ONLOOKER;
   assert.equal(BALANCE.onlookerEvery, 30);
-  assert.equal(BALANCE.onlookerStay, 5);
-  assert.deepEqual([every, stay], [30, 5]);
+  assert.equal(BALANCE.onlookerStay, 2);
+  assert.deepEqual([every, stay], [30, 2]);
   assert.equal(onlookerPresence(0), 0, 'nobody at the window when the shift starts');
   assert.equal(onlookerPresence(every - 1), 0);
   for (const visit of [30, 60, 90, SHIFT - every]) {
     assert.equal(onlookerPresence(visit - step - .01), 0, 'out of sight before he leans in');
     assert.equal(onlookerPresence(visit), 1, 'he is in on the dot');
     assert.equal(onlookerPresence(visit + stay / 2), 1);
-    assert.equal(onlookerPresence(visit + stay), 1, 'still looking at the end of the five seconds');
+    assert.equal(onlookerPresence(visit + stay), 1, 'still looking at the end of the two seconds');
     assert.equal(onlookerPresence(visit + stay + step + .01), 0, 'gone again');
     assert.equal(onlookerPresence(visit + 15), 0);
   }
@@ -80,10 +80,11 @@ test('while he looks in, his eyes go from side to side', () => {
     assert.equal(seen[0], 0, 'straight ahead as he leans in');
     assert.equal(seen.at(-1), 0, 'and as he goes');
     const sides = seen.slice(1, -1);
-    assert.ok(sides.length >= 4, `at least four glances, got ${sides.length}`);
+    assert.equal(sides.length, 4, 'left, right, left, right in the two seconds');
     sides.forEach((look, n) => assert.equal(look, n % 2 ? 1 : -1, 'left and right in turn'));
   }
   assert.ok(glance >= .4, 'a glance is long enough to be noticed on a phone');
+  assert.ok(onlookerLook(30 + stay - .01) === 0 && onlookerLook(30 + .01) === 0, 'he looks straight ahead as he comes and as he goes');
   assert.equal(onlookerLook(10), 0);
   assert.equal(onlookerLook(45), 0, 'nobody is there between the visits');
   assert.equal(onlookerLook(NaN), 0);

@@ -110,7 +110,7 @@ export function cookChop(seconds, busy = false) {
 // The onlookers at the window (street.js). Every `every` seconds of the shift one of them looks in for `stay`
 // seconds; leaning in takes `step` seconds before that, slipping away the same after it.
 // While he looks, his eyes go to one side for `glance` seconds, then to the other, and so on.
-export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45, glance: .7 };
+export const ONLOOKER = { every: BALANCE.onlookerEvery, stay: BALANCE.onlookerStay, step: .45, glance: .4 };
 
 // Which visit is on: 1 for the first, 2 for the second…, 0 before the first one.
 // The onlookers take turns by this number. The first visit comes `every` seconds into the shift.
@@ -133,7 +133,8 @@ export function onlookerPresence(shiftSeconds) {
 export function onlookerLook(shiftSeconds) {
     const { every, stay, glance } = ONLOOKER, visit = onlookerVisit(shiftSeconds);
     if (visit < 1) return 0;
-    const looking = shiftSeconds - visit * every;
-    if (looking < glance / 2 || looking > stay - glance / 2) return 0;
-    return Math.floor((looking - glance / 2) / glance) % 2 ? 1 : -1;
+    // Whole glances only: half a glance of looking ahead before the first one and at least as much after the last.
+    const glances = Math.floor((stay - glance) / glance + 1e-9), n = Math.floor((shiftSeconds - visit * every - glance / 2) / glance + 1e-9);
+    if (n < 0 || n >= glances) return 0;
+    return n % 2 ? 1 : -1;
 }

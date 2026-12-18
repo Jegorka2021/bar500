@@ -10,14 +10,14 @@ export const PANE = [[1426, 219], [1641, 185], [1641, 420.5], [1426, 392.5]];
 export const ONLOOKER_SCALE = 3;
 export const ONLOOKER_FRAMES = 3;
 export const ONLOOKERS = [
-    { picture: 'assets/scene/onlooker-1.webp', size: [84, 127], neck: [38, 104] },
-    { picture: 'assets/scene/onlooker-2.webp', size: [98, 128], neck: [48, 104] }
+    { picture: 'assets/scene/onlooker-1.webp', size: [59, 89], neck: [27, 73] },
+    { picture: 'assets/scene/onlooker-2.webp', size: [69, 90], neck: [34, 73] }
 ];
 
 // They lean in from the bottom right corner of the pane, the end of the sill the hall picture keeps clear:
 // nothing may stand there in front of the glass. corner: where the neck is while he looks in, just outside the
 // glass; lean: how far the head tilts into the window, in radians; slide: the way back out of sight.
-export const PEEK = { corner: [1628, 432], lean: -.32, slide: [69, 92] };
+export const PEEK = { corner: [1628, 432], lean: -.32, slide: [56, 74] };
 
 // Where the neck is and how the head leans: away 0 = looking in, 1 = hidden behind the corner.
 export function peekPose(away = 0) {

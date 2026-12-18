@@ -51,5 +51,5 @@ export const BALANCE = {
 
     // The onlookers at the window. They change nothing in the shift.
     onlookerEvery: 30,          // one of them leans in from the corner of the window this often…
-    onlookerStay: 5             // …and looks into the hall for this long
+    onlookerStay: 2             // …and looks into the hall for this long
 };
