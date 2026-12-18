@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gaitFrame, romanPanicCell, guestPose, guestFrame, GUEST_FRAME, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL } from '../animations.js';
+import { gaitFrame, romanPanicCell, guestPose, guestFrame, GUEST_FRAME, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL, cookChop, COOK_CHOP } from '../animations.js';
 import { GUESTS, GUEST_SCALE, guestKey } from '../guests.js';
 import { TABLES } from '../engine.js';
 import { BALANCE } from '../config.js';
@@ -107,4 +107,36 @@ test('the dishwasher raises her hand once and then loops the beckoning', () => {
     const r = sinkCallRect(cell);
     assert.ok(r.x + r.width <= 1246 && r.y + r.height <= 656, 'cell lies inside the sheet');
   }
+});
+
+test('the cook chops: knife up, down on the board, up again, faster while a burger is being made', () => {
+  const { calm, busy, frames } = COOK_CHOP;
+  assert.ok(busy < calm, 'a burger on the way makes him chop faster');
+  assert.ok(calm <= .5, 'at least two chops a second even when the kitchen is calm');
+  for (const [period, hurry] of [[calm, false], [busy, true]]) {
+    const seen = [];
+    for (let t = 0; t < period; t += period / 200) { const { frame } = cookChop(t, hurry); if (seen.at(-1) !== frame) seen.push(frame); }
+    assert.deepEqual(seen, [frames.up, frames.half, frames.down, frames.half], 'one chop shows every frame in order');
+    // The same chop again one period later.
+    const later = cookChop(period * 3 + period * .2, hurry), first = cookChop(period * .2, hurry);
+    assert.equal(later.frame, first.frame);
+    assert.ok(Math.abs(later.since - first.since) < 1e-9);
+  }
+  // The blade has just hit the board when the down frame begins, and the count restarts at every chop.
+  let last = cookChop(0).since, hits = 0;
+  for (let t = 1 / 240; t < calm * 4; t += 1 / 240) {
+    const { frame, since } = cookChop(t);
+    assert.ok(since >= 0 && since < calm);
+    if (since < last) { hits++; assert.equal(frame, frames.down, 'the count restarts on the board'); }
+    last = since;
+  }
+  assert.equal(hits, 4);
+  assert.deepEqual(cookChop(NaN), cookChop(0));
+  assert.equal(cookChop(-5).frame, frames.up);
+});
+
+test('the cook picture holds its three chopping frames', () => {
+  const file = readFileSync(new URL('../assets/scene/cook.webp', import.meta.url));
+  assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', 'a WebP picture with transparency');
+  assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [58 * 2 * Object.keys(COOK_CHOP.frames).length, 115 * 2]);
 });

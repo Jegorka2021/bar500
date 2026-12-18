@@ -4,7 +4,7 @@ import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, guestKey } from './guests.js';
 import { PANE, ONLOOKERS, ONLOOKER_SCALE, peekPose } from './street.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook } from './animations.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, GUEST_FRAME, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerLook, cookChop, COOK_CHOP } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -43,9 +43,10 @@ const STATUS = { choosing: 'VYBÍRAJÍ', order: 'OBJEDNAT', waiting: 'ČEKAJÍ',
 // The dishwasher's window and the two station areas, in hall pixels.
 const SINK_WINDOW = [521, 315, 89, 82];
 // The kitchen window between the taps and the pass: where one frame of assets/scene/cook.webp lies in the hall
-// (the picture holds three frames of stirring at COOK_SCALE picture pixels per hall pixel), the order they play in,
-// where the steam leaves the pan and how high it rises.
-const COOK = [1114, 289, 58, 115], COOK_SCALE = 2, COOK_STIR = [0, 1, 2, 1], COOK_PAN = [1154, 365], COOK_STEAM = 30;
+// (the picture holds three frames of chopping at COOK_SCALE picture pixels per hall pixel), where the blade meets
+// the cutting board, and the bits that jump off it at every chop: [sideways speed, upward speed, colour].
+const COOK = [1114, 289, 58, 115], COOK_SCALE = 2, COOK_BOARD = [1155, 368];
+const COOK_BITS = [[-30, 120, '#f08a2c'], [16, 150, '#f6a23a'], [36, 110, '#6fae3c'], [-10, 160, '#e9792a']];
 // Sink: the door from its sign down to the MYČKA plate. Pass: the bar, cut back where table 2 and its label begin.
 const SINK_ZONE = [[498, 236, 650, 438]], PASS_ZONE = [[655, 250, 1345, 420], [655, 420, 1180, 600]];
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
@@ -157,19 +158,22 @@ export function renderer(canvas) {
     }
 
     // The cook deep in the kitchen, seen through the narrow window between the taps and the pass:
-    // he stirs the pan, and a thin wisp of steam rises from it.
+    // he chops on a board with a big knife, and bits fly off at every blow.
     function cook(g, time) {
         const [x, y, w, h] = COOK, still = reducedMotion.matches || g.paused;
-        // He stirs a little faster while a burger is on the stove.
+        // He chops faster while a burger is being made. Standing still, he holds the knife up, where it shows best.
         const busy = g.items.some(i => i.type === 'burger' && i.state === 'preparing');
-        const frame = still ? 0 : COOK_STIR[Math.floor(time * (busy ? 7 : 4)) % COOK_STIR.length];
+        const { frame, since } = still ? { frame: COOK_CHOP.frames.up, since: 1 } : cookChop(time, busy);
         c.drawImage(art.cook, frame * w * COOK_SCALE, 0, w * COOK_SCALE, h * COOK_SCALE, x, y, w, h);
-        if (still) return;
-        const [px, py] = COOK_PAN;
-        for (let i = 0; i < 14; i++) {
-            const k = (i / 14 + time * .35) % 1;
-            c.fillStyle = `rgba(236,232,224,${(.6 * (1 - k)).toFixed(2)})`;
-            c.fillRect(px + Math.sin(k * 8 + time * 2) * (1 + k * 2.5), py - k * COOK_STEAM, 1.6, 2.2);
+        // The bits jump up and fall back within a third of a second, and never leave the window.
+        const flight = .32;
+        if (still || since > flight) return;
+        const [bx, by] = COOK_BOARD;
+        for (const [vx, vy, color] of COOK_BITS) {
+            const px = bx + vx * since, py = by - (vy * since - 520 * since * since);
+            if (px < x + 2 || px > x + w - 4 || py > by) continue;
+            c.fillStyle = color;
+            c.fillRect(px, py, 2.4, 2.4);
         }
     }
     // The dishwasher in her window. Idle: the hall picture itself. Calling: she waves Vašek over.

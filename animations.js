@@ -94,6 +94,19 @@ export function guestFrame(tableState, elapsedSeconds, hasBeer = false) {
     return seconds % 2 >= 1.3 ? GUEST_FRAME.gesture : GUEST_FRAME.rest;
 }
 
+// The cook in the kitchen window chops with a big knife (render.js draws him; assets/scene/cook.webp).
+// One chop lasts `calm` seconds, `busy` while a burger is being made. Frames of the strip: knife raised,
+// halfway, down on the board. The knife is held up, comes down fast, rests on the board and goes up again.
+export const COOK_CHOP = { calm: .46, busy: .3, frames: { up: 0, half: 1, down: 2 } };
+
+// Which frame the cook shows, and how many seconds ago the blade last hit the board.
+export function cookChop(seconds, busy = false) {
+    const period = busy ? COOK_CHOP.busy : COOK_CHOP.calm, time = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+    const phase = time / period % 1, { up, half, down } = COOK_CHOP.frames;
+    const frame = phase < .38 ? up : phase < .5 ? half : phase < .86 ? down : half;
+    return { frame, since: ((phase - .5 + 1) % 1) * period };
+}
+
 // The onlookers at the window (street.js). Every `every` seconds of the shift one of them looks in for `stay`
 // seconds; leaning in takes `step` seconds before that, slipping away the same after it.
 // While he looks, his eyes go to one side for `glance` seconds, then to the other, and so on.
