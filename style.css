@@ -288,6 +288,16 @@ small {
     background: #120c08eb
 }
 
+/* The pause menu and its questions: every line and the buttons in the middle of the screen. */
+#overlay.center {
+    align-items: center;
+    text-align: center
+}
+
+#overlay.center .buttons {
+    justify-content: center
+}
+
 #overlay>small,
 .menu small {
     color: #d8ab5b;

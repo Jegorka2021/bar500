@@ -76,9 +76,19 @@ function pause() {
     if (!game || game.phase !== 'playing' || screen !== 'game') return;
     game.paused = true;
     screen = 'pause';
-    setOverlay('<small>ČAS SE ZASTAVIL</small><h2>Krátká přestávka.</h2><p>Přijměte objednávku u stolu → klepněte na bar a vezměte hotové položky → doneste je hostům → vyberte platbu → ukliďte stůl → odneste nádobí do myčky. Když stojíte u výdeje, klepnutím na položku na podnosu ji vrátíte.</p><div class="buttons"><button data-do="resume">Pokračovat</button><button data-do="restart" class="secondary">Znovu</button><button data-do="menu" class="secondary">Do menu</button></div>');
+    pauseMenu();
     update();
     murmur();
+}
+// The pause menu and its questions sit in the middle of the screen (layout "center").
+function pauseMenu() {
+    setOverlay('<small>ČAS SE ZASTAVIL</small><h2>Krátká přestávka.</h2><p>Přijměte objednávku u stolu → klepněte na bar a vezměte hotové položky → doneste je hostům → vyberte platbu → ukliďte stůl → odneste nádobí do myčky. Když stojíte u výdeje, klepnutím na položku na podnosu ji vrátíte.</p><div class="buttons"><button data-do="resume">Pokračovat</button><button data-do="restart" class="secondary">Znovu</button><button data-do="menu" class="secondary">Do menu</button></div>', 'center');
+}
+// Leaving a shift that is still going on is asked about here, in the overlay, not with the browser's own
+// confirm(): a page shown inside another site (the restaurant's) may not open one, and where it does open,
+// the window loses focus and the new shift is paused the moment it starts.
+function askLeave(restart) {
+    setOverlay(`<small>ČAS SE ZASTAVIL</small><h2>${restart ? 'Začít znovu?' : 'Odejít do menu?'}</h2><p>Průběh aktuální směny se ztratí.</p><div class="buttons"><button data-do="${restart ? 'restart' : 'menu'}" data-sure>${restart ? 'Ano, znovu' : 'Ano, do menu'}</button><button data-do="back" class="secondary">Zpět</button></div>`, 'center');
 }
 function resume() {
     game.paused = false;
@@ -100,8 +110,10 @@ overlay.addEventListener('click', e => {
     if (!action) return;
     if (action === 'start' || action === 'tutorial') { enterFullscreen(); start(action === 'tutorial'); }
     if (action === 'resume') resume();
+    if (action === 'back') pauseMenu();
     if (action === 'restart' || action === 'menu') {
-        if (game?.phase === 'playing' && !confirm('Průběh aktuální směny se ztratí. Pokračovat?')) return;
+        const sure = 'sure' in e.target.closest('[data-do]').dataset;
+        if (game?.phase === 'playing' && !sure) { askLeave(action === 'restart'); return; }
         if (action === 'restart') start(game.tutorial); else menu();
     }
 });

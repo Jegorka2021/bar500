@@ -27,3 +27,20 @@ test('the pickup panel at the bar is only as wide as its lines, and keeps that w
   assert.match(css, /#pass \.eta \{[^}]*min-width:\s*4ch/);
   assert.match(read('app.js'), /<span class="eta">\$\{Math\.ceil\(i\.left\)\} s<\/span>/);
 });
+
+test('the pause menu is in the middle of the screen, and leaving a shift is asked about in the game itself', () => {
+  const app = read('app.js'), css = read('style.css');
+  // every line and the buttons in the middle
+  assert.match(app, /function pauseMenu\(\) \{\s*setOverlay\('[^']*Krátká přestávka\.[^']*', 'center'\);/);
+  assert.match(css, /#overlay\.center \{[^}]*align-items:\s*center;[^}]*text-align:\s*center/);
+  assert.match(css, /#overlay\.center \.buttons \{[^}]*justify-content:\s*center/);
+  // No dialogs of the browser: a page inside the restaurant's site may not open one, and where one opens the
+  // window loses focus, which paused the new shift right after "Znovu".
+  assert.doesNotMatch(app.replace(/\/\/.*$/gm, ''), /\b(confirm|alert|prompt)\(/);
+  assert.match(app, /Začít znovu\?/);
+  assert.match(app, /Odejít do menu\?/);
+  assert.match(app, /data-do="back"/);
+  assert.match(app, /if \(action === 'back'\) pauseMenu\(\);/);
+  // only the button of the question carries the "sure" mark; without it a running shift is asked about first
+  assert.match(app, /game\?\.phase === 'playing' && !sure\) \{ askLeave\(action === 'restart'\); return; \}/);
+});
