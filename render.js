@@ -4,7 +4,7 @@ import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
 import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, leanPose } from './street.js';
-import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerPose, cookChop, COOK_CHOP, queueBlink } from './animations.js';
+import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerPose, robertFrame, robertRect, cookChop, COOK_CHOP, queueBlink } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
 // The same geometry drives drawing and hit testing.
@@ -66,6 +66,11 @@ export function queueSignTop(fit, clear = 0) {
 const inside = (rects, x, y) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 // Ready orders stand on the black panel beside the taps, at most five at a time.
 const COUNTER = [1196, 1229, 1262, 1295, 1326], COUNTER_SCALE = { coffee: .3, beer: .34, burger: .28 };
+// The black panel of the pass in the hall picture, [x, y, width, height]: ready items stand along its bottom edge.
+// Robert, the chef, is seen on it from just below the shoulders, in the middle, behind whatever stands ready;
+// his picture is two picture pixels to a hall pixel (ROBERT in animations.js).
+export const PASS_PANEL = [1172, 323, 160, 81];
+export const ROBERT_BOX = [1204, 324, 96, 80];
 const CAPTION_FONT = '"Roboto Condensed","Avenir Next Condensed","Arial Narrow",sans-serif-condensed,sans-serif';
 
 export function hitTable(t, x, y) {
@@ -88,6 +93,7 @@ export function renderer(canvas) {
         hallSprites: image('assets/scene/hall-sprites.webp'),
         sprites: image('assets/scene/sprites.webp'),
         cook: image('assets/scene/cook.webp'),
+        robert: image('assets/scene/robert.webp'),
         call: image('assets/animations/natasha-call.webp'),
         walk: image('assets/animations/vasek-walk.webp'),
         panic: image('assets/animations/roman-panic.webp')
@@ -210,6 +216,12 @@ export function renderer(canvas) {
             c.fillRect(px, py, 2.4, 2.4);
         }
     }
+    // Robert, the chef, on the black panel of the pass: his joke with the knife plays as a loop for the whole shift
+    // (animations.js) and stops with the game. Without motion he just grins.
+    function robert(g) {
+        const [x, y, w, h] = ROBERT_BOX, r = robertRect(robertFrame(g.time, reducedMotion.matches));
+        c.drawImage(art.robert, r.x, r.y, r.width, r.height, x, y, w, h);
+    }
     // The dishwasher in her window. Idle: the hall picture itself. Calling: she waves Vašek over.
     function sink(g) {
         if (!g.sink.calling) return;
@@ -310,6 +322,7 @@ export function renderer(canvas) {
             hallSprite('counter');
         }
         cook(g, time);
+        robert(g);
         sink(g);
         g.counter().forEach((item, n) => prop(item.type, COUNTER[n], 404, COUNTER_SCALE[item.type]));
         if (g.items.some(i => i.state === 'preparing')) steam(862, 334, time, 1.2);

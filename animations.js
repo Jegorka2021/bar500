@@ -60,6 +60,24 @@ export function sinkCallRect(cell) {
     return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };
 }
 
+// Robert, the chef, on the black panel of the pass (render.js), cut from a Higgsfield clip made from his avatar
+// (12 fps; the jacket made white, so that he shows on the black): he grins with a knife in his hand, draws it
+// across his neck as a joke and grins again. The clip ends as it begins, so it plays as a loop without a gap.
+// He is seen from just below the shoulders; at the sides he melts into the black instead of ending in a straight cut.
+// One frame is `width` x `height` picture pixels, `columns` of them in a row.
+export const ROBERT = { columns: 10, width: 192, height: 160, fps: 12, frames: 54 };
+
+// Which frame shows at this second of the shift. Still (nothing should move): the first one, the grin.
+export function robertFrame(shiftSeconds, still = false) {
+    if (still || !Number.isFinite(shiftSeconds)) return 0;
+    return Math.floor(Math.max(0, shiftSeconds) * ROBERT.fps) % ROBERT.frames;
+}
+
+export function robertRect(frame) {
+    const { columns, width, height } = ROBERT;
+    return { x: frame % columns * width, y: Math.floor(frame / columns) * height, width, height };
+}
+
 export function panicSheetRect(cell) {
     const { columns, width, height } = PANIC_SHEET;
     return { x: cell % columns * width, y: Math.floor(cell / columns) * height, width, height };

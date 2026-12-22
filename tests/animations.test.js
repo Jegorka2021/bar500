@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gaitFrame, romanPanicCell, guestMood, guestFrame, GUEST_FRAME, GUEST_CYCLES, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL, cookChop, COOK_CHOP } from '../animations.js';
+import { gaitFrame, romanPanicCell, guestMood, guestFrame, GUEST_FRAME, GUEST_CYCLES, walkSheetRect, PANIC_SOURCE_FRAMES, PANIC_DELAY, panicSheetRect, sinkCallCell, sinkCallRect, SINK_CALL, cookChop, COOK_CHOP, ROBERT, robertFrame, robertRect } from '../animations.js';
+import { PASS_PANEL, ROBERT_BOX } from '../render.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from '../guests.js';
 import { TABLES } from '../engine.js';
 import { BALANCE } from '../config.js';
@@ -159,4 +160,45 @@ test('the cook picture holds its three chopping frames', () => {
   const file = readFileSync(new URL('../assets/scene/cook.webp', import.meta.url));
   assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', 'a WebP picture with transparency');
   assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [58 * 2 * Object.keys(COOK_CHOP.frames).length, 115 * 2]);
+});
+
+test('Robert loops his joke on the pass without a gap, and just grins when nothing should move', () => {
+  const { frames, fps, columns, width, height } = ROBERT, length = frames / fps;
+  assert.equal(robertFrame(0), 0);
+  let before = 0;
+  const seen = new Set();
+  for (let t = 0; t < length * 2; t += 1 / 60) {
+    const frame = robertFrame(t);
+    assert.ok(Number.isInteger(frame) && frame >= 0 && frame < frames);
+    assert.ok(frame === before || frame === (before + 1) % frames, `one frame at a time and round again: ${before} -> ${frame} at ${t.toFixed(2)} s`);
+    seen.add(frame);
+    before = frame;
+  }
+  assert.equal(seen.size, frames, 'every frame of the sheet is shown');
+  assert.equal(robertFrame(length - .01), frames - 1);
+  assert.equal(robertFrame(length), 0, 'the last frame is followed by the first');
+  assert.ok(length >= 3 && length <= 8, 'a round takes a few seconds');
+  assert.equal(robertFrame(2, true), 0, 'still: the grin of the first frame');
+  assert.equal(robertFrame(NaN), 0);
+  assert.equal(robertFrame(-3), 0);
+  const file = readFileSync(new URL('../assets/scene/robert.webp', import.meta.url)), rows = Math.ceil(frames / columns);
+  assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', 'a WebP picture with transparency');
+  assert.ok(file[20] & 0x10, 'it has an alpha channel');
+  assert.deepEqual([1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)], [columns * width, rows * height]);
+  for (let frame = 0; frame < frames; frame++) {
+    const r = robertRect(frame);
+    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= columns * width && r.y + r.height <= rows * height);
+    assert.deepEqual([r.width, r.height], [width, height]);
+  }
+  assert.notDeepEqual(robertRect(0), robertRect(frames - 1));
+});
+
+test('he is on the black panel of the pass: in the middle, from its top to where the ready items stand', () => {
+  const [px, py, pw, ph] = PASS_PANEL, [x, y, w, h] = ROBERT_BOX;
+  assert.ok(x >= px && x + w <= px + pw && y >= py && y + h <= py + ph, 'inside the panel');
+  assert.equal(x + w / 2, px + pw / 2, 'in the middle of it');
+  assert.equal(y + h, py + ph, 'the counter cuts him at the bottom, where the ready items stand');
+  assert.ok(h >= ph - 2, 'as tall as the panel allows');
+  assert.deepEqual([w * 2, h * 2], [ROBERT.width, ROBERT.height], 'two picture pixels to a hall pixel, not stretched');
+  assert.ok(px >= 0 && px + pw <= HALL.width && py >= 0 && py + ph <= HALL.height);
 });
