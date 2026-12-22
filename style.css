@@ -186,12 +186,33 @@ small {
     right: var(--right);
     bottom: var(--bottom);
     z-index: 3;
-    width: min(300px, 42vw);
+    /* As wide as its longest line, so it hides as little of the hall as it can; never wider than it used to
+       be. The least width is that of the usual longest line, "Stůl 4: připravuje se, 12 s": the panel keeps
+       its width while items come and go, and the buttons do not move under the finger. */
+    width: max-content;
+    min-width: min(207px, 42vw);
+    max-width: min(300px, 42vw);
     padding: 4px 8px;
     overflow: auto;
+    /* where a scrollbar takes room (not on phones), the room is there from the start: a long list does not widen the panel */
+    scrollbar-gutter: stable;
     display: flex;
     flex-direction: column;
-    gap: 5px
+    gap: 5px;
+    /* digits of one width: a countdown does not make the panel twitch */
+    font-variant-numeric: tabular-nums
+}
+
+/* The hint under the title takes the width the other lines give and wraps: a long hint does not widen the panel. */
+#pass>b+p {
+    width: 0;
+    min-width: 100%
+}
+
+/* Room for two digits of seconds, so the line keeps its length from "12 s" to "9 s". */
+#pass .eta {
+    display: inline-block;
+    min-width: 4ch
 }
 
 #pass>b {

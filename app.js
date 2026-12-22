@@ -160,7 +160,7 @@ function passMarkup(g, ready) {
     const hint = g.v.dirty ? 'Nejprve odneste špinavé nádobí do myčky.' : full ? 'Podnos je plný.' : ready.length ? 'Vyberte hotové položky.' : 'Zatím není nic hotové. Klepnutím do sálu okno zavřete.';
     const buttons = g.counter().map(i => `<button data-item="${i.id}" ${g.v.dirty || full ? 'disabled' : ''}>${picture(i.type)}${MENU[i.type].name} · stůl ${i.table}</button>`).join('');
     const pending = g.items.filter(i => ['queued', 'preparing'].includes(i.state))
-        .map(i => `<p>${picture(i.type)}Stůl ${i.table}: ${i.state === 'preparing' ? 'připravuje se, ' + Math.ceil(i.left) + ' s' : 've frontě'}</p>`).join('');
+        .map(i => `<p>${picture(i.type)}<span>Stůl ${i.table}: ${i.state === 'preparing' ? `připravuje se, <span class="eta">${Math.ceil(i.left)} s</span>` : 've frontě'}</span></p>`).join('');
     return `<b>Výdej · podnos ${g.v.tray.length}/${BALANCE.trayCapacity}</b><p>${hint}</p>${buttons}${hidden > 0 ? `<p>Další hotové položky: ${hidden}</p>` : ''}${pending}`;
 }
 function tutorialHint(g) {
