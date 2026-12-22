@@ -7,7 +7,7 @@ export const PANE = [[1426, 219], [1641, 185], [1641, 420.5], [1426, 392.5]];
 // picture: a sheet of ONLOOKER_POSES poses, ONLOOKER_COLUMNS in a row; one pose is ONLOOKER_CELL picture pixels,
 // ONLOOKER_SCALE of them to a hall pixel — raise it to make the brothers smaller. From the first pose to the
 // last he turns his head from the far end of the hall to the tables under the window; his eyes are on the hall
-// in every pose, never on the player. Both wear a white shirt.
+// in every pose, never on the player. Both wear a long-sleeved shirt: the first a light blue one, the second a white one.
 export const ONLOOKER_CELL = [186, 282];
 export const ONLOOKER_SCALE = 1.76;
 export const ONLOOKER_COLUMNS = 5;
