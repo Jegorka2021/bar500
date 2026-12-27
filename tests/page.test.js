@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { atRestaurant, VISIT_MARK } from '../config.js';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
@@ -52,4 +53,25 @@ test('the game moves on every device: nothing in it asks for the "reduce motion"
     const code = read(name).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, /reduced-motion|reducedMotion/i, name);
   }
+});
+
+test('only guests who opened the game from the QR code in the restaurant are asked for a review', () => {
+  // the mark in the address is all the game knows about where the player is
+  assert.equal(VISIT_MARK, 'restaurace');
+  assert.equal(atRestaurant(), false);
+  assert.equal(atRestaurant(''), false, 'the plain address: at home, from the website');
+  assert.equal(atRestaurant('?restaurace'), true, 'the address on the QR code');
+  assert.equal(atRestaurant('?restaurace=1&utm_source=qr'), true);
+  assert.equal(atRestaurant('?utm_source=web'), false);
+  assert.equal(atRestaurant('?restaurant'), false, 'only the exact mark counts');
+  const app = read('app.js');
+  assert.match(app, /const AT_RESTAURANT = atRestaurant\(location\.search\);/);
+  // the review button is made only for the restaurant, and nowhere else is the link used
+  assert.match(app, /const review = AT_RESTAURANT \? `<a class="review" href="\$\{REVIEW_URL\}"[^`]*Ohodnotit na Googlu<\/a>` : '';/);
+  assert.equal(app.split('REVIEW_URL').length - 1, 2, 'imported, and used in that one place');
+  const [, guest, home] = /const thanks = AT_RESTAURANT\s*\? '([^']*)'\s*: '([^']*)';/.exec(app);
+  assert.match(guest, /Na konci své návštěvy/, 'the review is asked for at the end of the visit');
+  assert.match(guest, /hodnocení/);
+  assert.match(guest, /spropitným/);
+  assert.doesNotMatch(home, /hodnocení|recenz|ohodno|Google|spropitn/i, 'at home: nothing about a review or tips');
 });

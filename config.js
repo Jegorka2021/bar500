@@ -1,6 +1,15 @@
 // Confirmed Google reviews page: 500 Restaurant, Pětistovka, Na Valech 16, Praha 6.
 export const REVIEW_URL = 'https://search.google.com/local/reviews?placeid=ChIJ406Sfd-UC0cRLacmMMUBfk4';
 
+// Only guests sitting in the restaurant are asked for a review at the end of a shift. The game cannot know where
+// the player is; it knows which address was opened. The QR code on the tables leads to the game with this mark in
+// its address (…/?restaurace); opened from the website, at home, the address has no mark.
+export const VISIT_MARK = 'restaurace';
+// search: the page's own location.search.
+export function atRestaurant(search = '') {
+    return new URLSearchParams(search).has(VISIT_MARK);
+}
+
 // Balance of one shift. Change the numbers here; the rules in engine.js read them and need no edits.
 // Times are in seconds unless the name says otherwise.
 export const BALANCE = {

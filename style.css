@@ -384,7 +384,8 @@ small {
     text-align: center
 }
 
-/* The request for a rating is the main text of the screen: large, yet short enough lines to fit a low phone. */
+/* The words to the player (in the restaurant a request for a rating, elsewhere an invitation) are the main text
+   of the screen: large, yet short enough lines to fit a low phone. */
 .result .thanks {
     max-width: 44em;
     margin: 4px auto 8px;

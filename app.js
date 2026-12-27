@@ -3,12 +3,15 @@ import { isPhoneViewport, isLandscape } from './orientation.js';
 import { createAudio } from './audio.js';
 import { Game, MENU } from './engine.js';
 import { renderer, hitTable, hitStation } from './render.js';
-import { REVIEW_URL, BALANCE } from './config.js';
+import { REVIEW_URL, BALANCE, atRestaurant } from './config.js';
 
 const $ = s => document.querySelector(s);
 const room = $('#room'), overlay = $('#overlay'), orientationPanel = $('#orientation'), audio = createAudio();
 const draw = renderer(room);
 const RECORD_KEY = 'bar500-record-v1', STEP = 1 / 60;
+// Whether the game was opened from the QR code on a table (config.js). Only then does the end of a shift ask for
+// a review of the real service; opened anywhere else it has no review button and invites to the restaurant.
+const AT_RESTAURANT = atRestaurant(location.search);
 // Google's "G" mark for the review button.
 const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-16.9z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.9 2.4-8.7 2.4-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 const picture = type => `<img class="item" src="assets/scene/item-${type}.webp" alt="">`;
@@ -100,7 +103,11 @@ function finish() {
     screen = 'result';
     const r = game.result();
     if (r.tips > record) { record = r.tips; try { localStorage.setItem(RECORD_KEY, record); } catch { } }
-    setOverlay(`<small>ŠICHTA UKONČENA</small><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div><p class="thanks">Líbila se Vám hra a byli jste spokojeni s návštěvou naší restaurace? Zanechte nám prosím hodnocení, a pokud jste byli spokojeni se skutečnou obsluhou, neváhejte nás potěšit spropitným, jaké si zasloužíme. Děkujeme!</p><p>Obsloužené stoly: ${r.served} (cíl ${r.target}) · Objednávky: ${r.orders} · Tržba: ${r.revenue} Kč · Spropitné: ${r.tips} Kč<br>Nedokončené stoly: ${r.lost + r.unfinished}<br><small>★ ${r.target} obsloužených stolů · ★ ${BALANCE.tipStar} Kč spropitného · ★ aspoň ${r.target} stolů a žádní hosté neodešli bez obsluhy</small></p><div class="buttons"><a class="review" href="${REVIEW_URL}" target="_blank" rel="noopener">${GOOGLE_G}Ohodnotit na Googlu</a><button data-do="start">Ještě jednu šichtu</button><button class="secondary" data-do="menu">Do menu</button></div>`, 'result');
+    const thanks = AT_RESTAURANT
+        ? 'Líbila se Vám hra? Na konci své návštěvy nám prosím zanechte hodnocení, a pokud budete spokojeni se skutečnou obsluhou, neváhejte nás potěšit spropitným, jaké si zasloužíme. Děkujeme!'
+        : 'Líbila se Vám hra? Přijďte k nám do restaurace a přesvědčte se, že skutečná obsluha je ještě lepší. Těšíme se na Vás!';
+    const review = AT_RESTAURANT ? `<a class="review" href="${REVIEW_URL}" target="_blank" rel="noopener">${GOOGLE_G}Ohodnotit na Googlu</a>` : '';
+    setOverlay(`<small>ŠICHTA UKONČENA</small><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div><p class="thanks">${thanks}</p><p>Obsloužené stoly: ${r.served} (cíl ${r.target}) · Objednávky: ${r.orders} · Tržba: ${r.revenue} Kč · Spropitné: ${r.tips} Kč<br>Nedokončené stoly: ${r.lost + r.unfinished}<br><small>★ ${r.target} obsloužených stolů · ★ ${BALANCE.tipStar} Kč spropitného · ★ aspoň ${r.target} stolů a žádní hosté neodešli bez obsluhy</small></p><div class="buttons">${review}<button data-do="start">Ještě jednu šichtu</button><button class="secondary" data-do="menu">Do menu</button></div>`, 'result');
     murmur();
 }
 
