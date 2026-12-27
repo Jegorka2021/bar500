@@ -475,13 +475,6 @@ small {
     }
 }
 
-@media(prefers-reduced-motion:reduce) {
-    .phone-icon {
-        animation: none;
-        transform: rotate(90deg)
-    }
-}
-
 .g-logo {
     width: 18px;
     height: 18px;

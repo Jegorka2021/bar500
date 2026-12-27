@@ -178,7 +178,6 @@ test('Robert loops his joke on the pass without a gap, and just grins when nothi
   assert.equal(robertFrame(length - .01), frames - 1);
   assert.equal(robertFrame(length), 0, 'the last frame is followed by the first');
   assert.ok(length >= 3 && length <= 8, 'a round takes a few seconds');
-  assert.equal(robertFrame(2, true), 0, 'still: the grin of the first frame');
   assert.equal(robertFrame(NaN), 0);
   assert.equal(robertFrame(-3), 0);
   const file = readFileSync(new URL('../assets/scene/robert.webp', import.meta.url)), rows = Math.ceil(frames / columns);

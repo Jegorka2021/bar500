@@ -29,8 +29,6 @@ export const ONLOOKER_BOX = [
     ONLOOKER_CELL[0] / ONLOOKER_SCALE,
     ONLOOKER_CELL[1] / ONLOOKER_SCALE
 ];
-// The pose shown when nothing should move (prefers-reduced-motion): his head is turned to the hall.
-export const ONLOOKER_STILL = 12;
 
 // What stands on the sill in front of the glass where they look in: the right side of the scale, as an outline.
 // He is on the street and the scale is in the hall, so this part of the hall is drawn again over him.

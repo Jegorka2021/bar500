@@ -44,3 +44,12 @@ test('the pause menu is in the middle of the screen, and leaving a shift is aske
   // only the button of the question carries the "sure" mark; without it a running shift is asked about first
   assert.match(app, /game\?\.phase === 'playing' && !sure\) \{ askLeave\(action === 'restart'\); return; \}/);
 });
+
+test('the game moves on every device: nothing in it asks for the "reduce motion" setting', () => {
+  // Many guests' phones report that setting (power saving, system animations turned off); the hall then stood
+  // still like a photograph, on the restaurant's site and at the game's own address alike.
+  for (const name of ['index.html', 'style.css', 'app.js', 'render.js', 'animations.js', 'engine.js', 'street.js', 'guests.js', 'viewport.js', 'audio.js', 'config.js']) {
+    const code = read(name).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(code, /reduced-motion|reducedMotion/i, name);
+  }
+});

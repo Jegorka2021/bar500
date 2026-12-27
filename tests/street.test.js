@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_SCALE, ONLOOKER_FOOT, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, LEAN, leanPose } from '../street.js';
+import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_SCALE, ONLOOKER_FOOT, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, SILL_FRONT, LEAN, leanPose } from '../street.js';
 import { ONLOOKER, onlookerPresence, onlookerVisit, onlookerPose } from '../animations.js';
 import { BALANCE } from '../config.js';
 import { HALL } from '../viewport.js';
@@ -140,7 +140,6 @@ test('every onlooker picture is a sheet of poses at ONLOOKER_SCALE picture pixel
   const [, , w, h] = ONLOOKER_BOX, [cw, ch] = ONLOOKER_CELL, rows = Math.ceil(ONLOOKER_POSES / ONLOOKER_COLUMNS);
   assert.equal(ONLOOKER_POSES, 25);
   assert.ok(Math.abs(w * ONLOOKER_SCALE - cw) < 1e-6 && Math.abs(h * ONLOOKER_SCALE - ch) < 1e-6, 'a pose is drawn whole');
-  assert.ok(Number.isInteger(ONLOOKER_STILL) && ONLOOKER_STILL >= 0 && ONLOOKER_STILL < ONLOOKER_POSES);
   for (const { picture } of ONLOOKERS) {
     const file = readFileSync(new URL('../' + picture, import.meta.url));
     assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWEBPVP8X', 'a WebP picture with transparency');

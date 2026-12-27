@@ -67,9 +67,9 @@ export function sinkCallRect(cell) {
 // One frame is `width` x `height` picture pixels, `columns` of them in a row.
 export const ROBERT = { columns: 10, width: 192, height: 160, fps: 12, frames: 54 };
 
-// Which frame shows at this second of the shift. Still (nothing should move): the first one, the grin.
-export function robertFrame(shiftSeconds, still = false) {
-    if (still || !Number.isFinite(shiftSeconds)) return 0;
+// Which frame shows at this second of the shift.
+export function robertFrame(shiftSeconds) {
+    if (!Number.isFinite(shiftSeconds)) return 0;
     return Math.floor(Math.max(0, shiftSeconds) * ROBERT.fps) % ROBERT.frames;
 }
 
@@ -124,9 +124,9 @@ export function guestFrame(tableState, elapsedSeconds, attended = false, waving 
 // `period` seconds — plain to see, and far below the three flashes a second that are unsafe to look at.
 export const QUEUE_BLINK = { period: .8 };
 
-// Whether that sign is lit at this moment. Without motion it simply stays lit.
-export function queueBlink(seconds, still = false) {
-    if (still || !Number.isFinite(seconds)) return true;
+// Whether that sign is lit at this moment.
+export function queueBlink(seconds) {
+    if (!Number.isFinite(seconds)) return true;
     const { period } = QUEUE_BLINK;
     return ((seconds % period) + period) % period < period / 2;
 }

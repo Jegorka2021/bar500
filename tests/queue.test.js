@@ -72,7 +72,7 @@ test('the sign flashes like a danger light: hard on and off, half of the time li
     assert.equal(queueBlink(-period * .25), false, 'time before zero is no exception');
 });
 
-test('with reduced motion the sign stays lit and does not flash', () => {
-    for (const t of [0, .3, .5, .75, 1.2, 9]) assert.equal(queueBlink(t, true), true);
+test('without a clock the sign is simply lit', () => {
     assert.equal(queueBlink(NaN), true);
+    assert.equal(queueBlink(undefined), true);
 });

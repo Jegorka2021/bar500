@@ -3,7 +3,7 @@ import { SPRITES } from './sprites.js';
 import { HALL_SPRITES } from './hall-sprites.js';
 import { HALL, PICTURE, fitHall } from './viewport.js';
 import { GUESTS, GUEST_SCALE, GUEST_COLUMNS, guestKey } from './guests.js';
-import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, ONLOOKER_STILL, SILL_FRONT, leanPose } from './street.js';
+import { PANE, ONLOOKERS, ONLOOKER_CELL, ONLOOKER_COLUMNS, ONLOOKER_POSES, ONLOOKER_BOX, SILL_FRONT, leanPose } from './street.js';
 import { gaitFrame, romanPanicCell, panicSheetRect, sinkCallCell, sinkCallRect, guestFrame, walkSheetRect, WALK_CYCLE_START, WALK_TRAY, onlookerPresence, onlookerVisit, onlookerPose, robertFrame, robertRect, cookChop, COOK_CHOP, queueBlink } from './animations.js';
 
 // The simulation's floor plan in units; project() places it on the hall picture.
@@ -83,8 +83,9 @@ export function hitStation(x, y) {
     return inside(SINK_ZONE, x, y) ? 'sink' : inside(PASS_ZONE, x, y) ? 'pass' : null;
 }
 
-// Hit testing is also loaded by the Node tests, where there is no window.
-const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
+// The game moves on every device, whatever its "reduce motion" setting says: many phones report it (power saving,
+// system animations turned off), and a hall where nobody moves looks broken. So nothing here asks for
+// prefers-reduced-motion; the only things that stop the characters are the pause and the end of the shift.
 const image = src => { const im = new Image(); im.src = src; return im; };
 
 export function renderer(canvas) {
@@ -136,7 +137,6 @@ export function renderer(canvas) {
         return { left, bottom: top + h, w };
     }
     function steam(x, y, time, size = 1) {
-        if (reducedMotion.matches) return;
         c.fillStyle = '#e8ddd066';
         for (let i = 0; i < 5; i++) {
             const k = (time * .6 + i / 5) % 1;
@@ -167,8 +167,7 @@ export function renderer(canvas) {
         const served = party?.items ? party.items.filter(i => i.state === 'delivered') : [];
         if (party) {
             const key = guestKey(t.id, party.size), [x, y, w, h] = GUESTS[key], k = GUEST_SCALE;
-            // With reduced motion the mood still shows, in its first frame.
-            const elapsed = reducedMotion.matches ? 0 : Math.max(0, g.time - party.since);
+            const elapsed = Math.max(0, g.time - party.since);
             const frame = guestFrame(t.state, elapsed, g.v.action?.id === t.id, g.waving(t));
             c.drawImage(guests[key], frame % GUEST_COLUMNS * w * k, Math.floor(frame / GUEST_COLUMNS) * h * k, w * k, h * k, x, y, w, h);
         }
@@ -179,10 +178,9 @@ export function renderer(canvas) {
 
     let queueTop = QUEUE_SIGN.y;
     // Guests waiting at the door: a danger sign. Nothing here looks like the cream plates that answer a touch.
-    // It flashes hard between a full red plate with white letters and a dark one with red letters; with reduced
-    // motion it stays red.
+    // It flashes hard between a full red plate with white letters and a dark one with red letters.
     function queueSign(count, time) {
-        const { x, w, h } = QUEUE_SIGN, y = queueTop, lit = queueBlink(time, reducedMotion.matches), e = QUEUE_EDGE;
+        const { x, w, h } = QUEUE_SIGN, y = queueTop, lit = queueBlink(time), e = QUEUE_EDGE;
         rect(x - e, y - e, w + 2 * e, h + 2 * e, '#17110d');
         rect(x - e + 1, y - e + 1, w + 2 * e - 2, h + 2 * e - 2, lit ? '#fff1e6' : '#e02418');
         rect(x, y, w, h, lit ? '#e02418' : '#2a0906');
@@ -200,7 +198,7 @@ export function renderer(canvas) {
     // The cook deep in the kitchen, seen through the narrow window between the taps and the pass:
     // he chops on a board with a big knife, and bits fly off at every blow.
     function cook(g, time) {
-        const [x, y, w, h] = COOK, still = reducedMotion.matches || g.paused;
+        const [x, y, w, h] = COOK, still = g.paused;
         // He chops faster while a burger is being made. Standing still, he holds the knife up, where it shows best.
         const busy = g.items.some(i => i.type === 'burger' && i.state === 'preparing');
         const { frame, since } = still ? { frame: COOK_CHOP.frames.up, since: 1 } : cookChop(time, busy);
@@ -217,15 +215,15 @@ export function renderer(canvas) {
         }
     }
     // Robert, the chef, on the black panel of the pass: his joke with the knife plays as a loop for the whole shift
-    // (animations.js) and stops with the game. Without motion he just grins.
+    // (animations.js) and stops with the game.
     function robert(g) {
-        const [x, y, w, h] = ROBERT_BOX, r = robertRect(robertFrame(g.time, reducedMotion.matches));
+        const [x, y, w, h] = ROBERT_BOX, r = robertRect(robertFrame(g.time));
         c.drawImage(art.robert, r.x, r.y, r.width, r.height, x, y, w, h);
     }
     // The dishwasher in her window. Idle: the hall picture itself. Calling: she waves Vašek over.
     function sink(g) {
         if (!g.sink.calling) return;
-        const [x, y, w, h] = SINK_WINDOW, r = sinkCallRect(reducedMotion.matches ? 4 : sinkCallCell(g.time - g.sink.since));
+        const [x, y, w, h] = SINK_WINDOW, r = sinkCallRect(sinkCallCell(g.time - g.sink.since));
         c.drawImage(art.call, r.x, r.y, r.width, r.height, x, y, w, h);
     }
 
@@ -235,7 +233,7 @@ export function renderer(canvas) {
         lastX = v.x;
         lastY = v.y;
         if (Math.abs(dx) > .02) facing = dx > 0 ? 1 : -1;
-        const source = reducedMotion.matches ? WALK_CYCLE_START : gaitFrame(g.time);
+        const source = gaitFrame(g.time);
         const away = moving && dy < -.01 && Math.abs(dy) > Math.abs(dx);
         c.fillStyle = '#120b0880';
         c.beginPath();
@@ -255,7 +253,7 @@ export function renderer(canvas) {
         } else if (away) {
             // The reference has one back view; mirroring only the legs gives its second step.
             const [sx, sy, w, h] = SPRITES.back, k = p.height / 418, legs = 300;
-            const step = !reducedMotion.matches && (source - WALK_CYCLE_START) * 2 >= 27;
+            const step = (source - WALK_CYCLE_START) * 2 >= 27;
             c.scale(k, k);
             c.translate(0, step ? -3 : 0);
             c.save();
@@ -295,9 +293,8 @@ export function renderer(canvas) {
     function onlookers(g) {
         const presence = onlookerPresence(g.time);
         if (!presence) return;
-        const still = reducedMotion.matches, n = (onlookerVisit(g.time) - 1) % ONLOOKERS.length;
-        const pose = still ? ONLOOKER_STILL : onlookerPose(g.time, ONLOOKER_POSES);
-        const [x, y] = leanPose(still ? 0 : (1 - presence) ** 3), [, , w, h] = ONLOOKER_BOX, [cw, ch] = ONLOOKER_CELL;
+        const n = (onlookerVisit(g.time) - 1) % ONLOOKERS.length, pose = onlookerPose(g.time, ONLOOKER_POSES);
+        const [x, y] = leanPose((1 - presence) ** 3), [, , w, h] = ONLOOKER_BOX, [cw, ch] = ONLOOKER_CELL;
         const within = (outline, draw) => {
             c.save();
             c.beginPath();
